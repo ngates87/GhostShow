@@ -3,8 +3,11 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- ASIO buffers are written in place (Asio/AsioSamples.cs). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="NAudio.Asio" Version="2.2.1" />
     <PackageReference Include="SoundFlow" Version="1.4.2" />
   </ItemGroup>
   <ItemGroup>

@@ -73,6 +73,40 @@ public sealed class ShowServerTests : IDisposable
         Assert.Empty(_unhandled);
     }
 
+    [Fact]
+    public async Task Choosing_an_ASIO_driver_saves_it_lists_its_outputs_and_says_how_it_stands()
+    {
+        var session = new ShowSession(new ShowEngine(), new FixtureProfileLibrary(FixtureProfileLoader.LoadBuiltIn()), NullLogger<ShowSession>.Instance);
+        var drivers = new List<GhostShow.Tests.Audio.FakeAsio>();
+        using var audio = new AudioService(NullLogger.Instance, useNullDevice: true, new GhostShow.Audio.Asio.AsioDrivers(() => ["Dante Virtual Soundcard"], _ =>
+        {
+            var driver = new GhostShow.Tests.Audio.FakeAsio(4, 48000);
+            lock (drivers) drivers.Add(driver);
+            return driver;
+        }));
+        await audio.OpenAsync(null);
+        var manager = new PlaybackManager(session.Engine, audio, new StopwatchClock());
+        var settings = new MachineSettings();
+        var services = new ShowServices(session, new OutputManager(session.Engine, NullLoggerFactory.Instance), manager,
+                                        new PlaybackLoop(manager, NullLogger.Instance), audio, settings, new AppPaths(_config.Path),
+                                        new RecentEventsLog(), new ShowThreadProbe(_thread), _thread, new FakeAdapterFinder());
+        var server = await _thread.InvokeAsync(() => new ShowServer(services, NullLogger.Instance));
+        await _thread.InvokeAsync(() =>
+        {
+            server.Audio.SetWatching(this, true);   // the Audio screen is open
+            return true;
+        });
+        Assert.Equal(["Dante Virtual Soundcard"], server.Audio.State.AsioDrivers);
+        Assert.Equal("", server.Audio.State.AsioStatus);
+
+        Assert.Null(await await _thread.InvokeAsync(() => server.Audio.ChooseAsioAsync("Dante Virtual Soundcard")));
+
+        Assert.Equal("Dante Virtual Soundcard", settings.Audio.AsioDriver);   // saved with this computer's settings
+        Assert.Equal(("Open: 4 outputs · 48 kHz, 32-bit", false), (server.Audio.State.AsioStatus, server.Audio.State.AsioFaulted));
+        await Eventually.True(() => _thread.InvokeAsync(() => server.AudioOutputs.Names.Contains("ASIO: Dante Virtual Soundcard 3+4")).Result,
+                              "its outputs are listed for the tracks");
+    }
+
     static int FreePort()
     {
         var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);

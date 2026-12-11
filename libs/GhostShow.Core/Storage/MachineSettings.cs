@@ -22,7 +22,7 @@ public sealed class MachineSettings
     /// </summary>
     public List<string> ProfileDirectories { get; set; } = [];
 
-    /// <summary>Audio output device and master volume for this computer.</summary>
+    /// <summary>Audio output device, master volume and ASIO driver for this computer.</summary>
     public AudioSettings Audio { get; set; } = new();
 
     /// <summary>Which port each show input device is on, on this computer (Inputs screen), by the device's id.</summary>
@@ -110,7 +110,8 @@ public sealed record ArtNetDeviceConfig(string? Address, int ArtNetUniverse) : O
 
 /// <param name="DeviceName">The output device to use; null for the system default.</param>
 /// <param name="MasterVolume">0-1, applied on top of every audio event's own volume.</param>
-public sealed record AudioSettings(string? DeviceName = null, double MasterVolume = 1.0);
+/// <param name="AsioDriver">The ASIO driver whose outputs the show can use (one at a time); null for none.</param>
+public sealed record AudioSettings(string? DeviceName = null, double MasterVolume = 1.0, string? AsioDriver = null);
 
 /// <summary>The one serial port a computer listened on before shows listed their inputs (read only to carry it over).</summary>
 public sealed record SerialInputSettings(string? Port = null, int BaudRate = 9600, bool Enabled = true);

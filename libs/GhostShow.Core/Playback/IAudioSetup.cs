@@ -19,10 +19,21 @@ public sealed record AudioSetupState(string? Device, double MasterVolume, string
 {
     public static readonly AudioSetupState Empty = new(null, 1, "", false, null, [], []);
 
+    /// <summary>The ASIO driver chosen in its settings (null: none): its outputs are listed with the others.</summary>
+    public string? AsioDriver { get; init; }
+
+    /// <summary>The ASIO drivers installed on the show computer.</summary>
+    public IReadOnlyList<string> AsioDrivers { get; init; } = [];
+
+    /// <summary>"Open: 16 outputs · 48 kHz, 24-bit", "Opening…", "Not available: …"; "" when none is chosen.</summary>
+    public string AsioStatus { get; init; } = "";
+
+    public bool AsioFaulted { get; init; }
+
     /// <summary>The same on screen? (A record's own comparison would only compare the lists by reference.)</summary>
     public bool SameAs(AudioSetupState other) =>
-        this with { RoutedOutputs = other.RoutedOutputs, Sounds = other.Sounds } == other
-        && RoutedOutputs.SequenceEqual(other.RoutedOutputs) && Sounds.SequenceEqual(other.Sounds);
+        this with { RoutedOutputs = other.RoutedOutputs, Sounds = other.Sounds, AsioDrivers = other.AsioDrivers } == other
+        && RoutedOutputs.SequenceEqual(other.RoutedOutputs) && Sounds.SequenceEqual(other.Sounds) && AsioDrivers.SequenceEqual(other.AsioDrivers);
 }
 
 /// <summary>
@@ -39,6 +50,12 @@ public interface IAudioSetup
 
     /// <summary>Makes this device the default output (null: the system's default) and opens it. Returns why it couldn't, or null.</summary>
     Task<string?> ChooseDeviceAsync(string? device);
+
+    /// <summary>
+    /// Uses this ASIO driver's outputs (null: none), saved in its settings: one driver at a time. Returns why it couldn't
+    /// be opened (it's tried again every few seconds), or null.
+    /// </summary>
+    Task<string?> ChooseAsioAsync(string? driver);
 
     /// <summary>The master volume for all show audio, 0 to 1: at once, and saved once it settles.</summary>
     void SetVolume(double volume);

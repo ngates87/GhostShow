@@ -6,7 +6,8 @@ namespace GhostShow.App.Client;
 
 /// <summary>
 /// The show computer's sound, from a device's Audio screen: its state arrives as "audioSetup" messages while the screen
-/// is open (<see cref="SetWatching"/>), and choosing the output, the volume and test tones are asked of the show computer.
+/// is open (<see cref="SetWatching"/>), and choosing the output, the ASIO driver, the volume and test tones are asked of
+/// the show computer.
 /// </summary>
 sealed class RemoteAudioSetup(RemoteLink link) : IAudioSetup
 {
@@ -39,6 +40,8 @@ sealed class RemoteAudioSetup(RemoteLink link) : IAudioSetup
     }
 
     public Task<string?> ChooseDeviceAsync(string? device) => link.RequestAsync("chooseAudioDevice", ("device", device));
+
+    public Task<string?> ChooseAsioAsync(string? driver) => link.RequestAsync("chooseAsio", ("driver", driver));
 
     public void SetVolume(double volume) => link.Send("setVolume", ("volume", volume));
 

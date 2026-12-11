@@ -37,6 +37,28 @@
       </Border>
 
       <StackPanel Orientation="Horizontal" Spacing="7">
+        <PathIcon Data="{StaticResource Icon.Volume}" Width="18" Height="18" />
+        <TextBlock Text="ASIO" Classes="heading" />
+      </StackPanel>
+      <Border Classes="card">
+        <StackPanel Spacing="10">
+          <TextBlock TextWrapping="Wrap" Opacity="0.75"
+                     Text="Pro audio interfaces (Dante, RME, MOTU and the like) often only show up through their ASIO driver. Pick it here: its outputs join the Device lists above and on each audio track, in pairs (ASIO: driver 1+2, 3+4…); a track's Side picks one channel of its pair. One ASIO driver at a time, saved with this computer's settings. Sounds play at the interface's own sample rate." />
+          <TextBlock Text="No ASIO drivers are installed on the show computer. Install your interface's driver (from its maker), then open this screen again."
+                     TextWrapping="Wrap" Opacity="0.7" IsVisible="{Binding NoAsioDrivers}" />
+          <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,10,Auto" IsVisible="{Binding !NoAsioDrivers}">
+            <TextBlock Text="Driver" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" ItemsSource="{Binding AsioDrivers}" SelectedItem="{Binding SelectedAsioDriver}" HorizontalAlignment="Stretch" />
+
+            <TextBlock Grid.Row="2" Text="Status" VerticalAlignment="Center"
+                       IsVisible="{Binding AsioStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding AsioStatus}" TextWrapping="Wrap" VerticalAlignment="Center"
+                       Classes.fault="{Binding AsioFaulted}" />
+          </Grid>
+        </StackPanel>
+      </Border>
+
+      <StackPanel Orientation="Horizontal" Spacing="7">
         <PathIcon Data="{StaticResource Icon.Link}" Width="18" Height="18" />
         <TextBlock Text="Track outputs" Classes="heading" />
       </StackPanel>

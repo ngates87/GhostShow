@@ -19,9 +19,9 @@ public sealed partial class RoutedOutputRow(AudioViewModel screen, RoutedOutputS
 }
 
 /// <summary>
-/// The Audio screen: the show computer's default output device and master volume (its settings, not the show's, like
-/// DMX adapters), the other outputs the show's tracks are routed to and whether they're connected, test sounds, and the
-/// sound files the show uses. The sound is the show computer's (<see cref="IAudioSetup"/>), on its screen and a
+/// The Audio screen: the show computer's default output device, master volume and ASIO driver (its settings, not the
+/// show's, like DMX adapters), the other outputs the show's tracks are routed to and whether they're connected, test
+/// sounds, and the sound files the show uses. The sound is the show computer's (<see cref="IAudioSetup"/>), on its screen and a
 /// device's alike.
 /// </summary>
 public sealed partial class AudioViewModel : ObservableObject
@@ -41,6 +41,23 @@ public sealed partial class AudioViewModel : ObservableObject
     }
 
     public ObservableCollection<AudioDeviceChoice> Devices { get; } = new();
+
+    /// <summary>"Off", then the ASIO drivers installed on the show computer.</summary>
+    public ObservableCollection<AudioDeviceChoice> AsioDrivers { get; } = new();
+
+    [ObservableProperty]
+    public partial AudioDeviceChoice? SelectedAsioDriver { get; set; }
+
+    /// <summary>"Open: 16 outputs · 48 kHz, 24-bit"; "" when none is chosen.</summary>
+    [ObservableProperty]
+    public partial string AsioStatus { get; private set; } = "";
+
+    [ObservableProperty]
+    public partial bool AsioFaulted { get; private set; }
+
+    /// <summary>No ASIO driver is installed (and none chosen): the screen says so instead of offering a list of one.</summary>
+    [ObservableProperty]
+    public partial bool NoAsioDrivers { get; private set; } = true;
 
     public ObservableCollection<ShowSoundRow> Sounds { get; } = new();
 
@@ -74,6 +91,16 @@ public sealed partial class AudioViewModel : ObservableObject
     }
 
     async Task SwitchDeviceAsync(AudioDeviceChoice choice) => Message = await _setup.ChooseDeviceAsync(choice.Name);
+
+    partial void OnSelectedAsioDriverChanged(AudioDeviceChoice? value)
+    {
+        if (_updating || value is null || value.Name == _setup.State.AsioDriver) return;
+        Message = value.Name is null ? "Closing the ASIO driver…" : $"Opening {value.Name}…";
+        _ = ChooseAsioAsync(value);
+    }
+
+    /// <summary>Why it couldn't open, if it said; otherwise its Status line says how it went (a device isn't waited for).</summary>
+    async Task ChooseAsioAsync(AudioDeviceChoice choice) => Message = await _setup.ChooseAsioAsync(choice.Name);
 
     partial void OnVolumePercentChanged(double value)
     {
@@ -112,6 +139,32 @@ public sealed partial class AudioViewModel : ObservableObject
         }
     }
 
+    /// <summary>The ASIO choices: off, every installed driver, and the chosen one marked "not installed" if it isn't.</summary>
+    void ShowAsio(AudioSetupState state)
+    {
+        AsioStatus = state.AsioStatus;
+        AsioFaulted = state.AsioFaulted;
+        NoAsioDrivers = state.AsioDrivers.Count == 0 && state.AsioDriver is null;
+        var choices = new List<AudioDeviceChoice> { new("Off", null) };
+        choices.AddRange(state.AsioDrivers.Select(d => new AudioDeviceChoice(d, d)));
+        if (state.AsioDriver is { } chosen && !state.AsioDrivers.Contains(chosen))
+            choices.Add(new AudioDeviceChoice($"{chosen} (not installed)", chosen));
+        _updating = true;
+        try
+        {
+            if (!choices.SequenceEqual(AsioDrivers))
+            {
+                AsioDrivers.Clear();
+                foreach (var choice in choices) AsioDrivers.Add(choice);
+            }
+            SelectedAsioDriver = AsioDrivers.FirstOrDefault(d => d.Name == state.AsioDriver) ?? AsioDrivers[0];
+        }
+        finally
+        {
+            _updating = false;
+        }
+    }
+
     [RelayCommand]
     void TestSound() => Message = _setup.TestSound(null) ?? "Playing a test tone (A440, half a second).";
 
@@ -134,6 +187,7 @@ public sealed partial class AudioViewModel : ObservableObject
             _updating = false;
         }
         if (SelectedDevice?.Name != state.Device) ShowDevices();   // chosen elsewhere (the show computer, or another device)
+        ShowAsio(state);
         if (!state.RoutedOutputs.SequenceEqual(RoutedOutputs.Select(r => r.State)))
         {
             RoutedOutputs.Clear();

@@ -267,6 +267,12 @@ overlap; they are mixed in software.
 - **Device and master volume** are per computer (Audio screen, saved in machine settings), like DMX hardware.
 - **Device lost** (USB interface unplugged): reported, retried every 3 s; when it's back, whatever should be playing
   restarts at the right place.
+- **ASIO** (Windows): pro interfaces that only show up through their ASIO driver. One driver at a time is picked on the
+  Audio screen (saved in machine settings); its channels become outputs in pairs, "ASIO: driver 1+2", "3+4"…, for the
+  default output or any track, and a track's Side picks one channel of a pair. Each pair is a SoundFlow device of its
+  own (`Asio/AsioChannelDevice`) whose mixer the driver's audio thread pulls every period, at the interface's own
+  sample rate. The driver runs on a COM thread of its own (`Asio/StaWorker`). If it stops asking for buffers for 2 s, or
+  asks to be reset, it counts as lost: its sounds move to the default output and it's opened again every 10 s.
 - **File lengths** are measured by decoding (MP3 headers only give estimates), in the background, the first time a
   file is used; until then an audio event without a Length is treated as open-ended.
 - **Waveforms** come from the same decode: the loudest sample in every 5 ms of the file (200 per second, one byte
@@ -432,5 +438,6 @@ events). Either way, saving writes a show folder.
 - A channel's starting level is fixed or its first clip's; VenueMagic's "current level when the timeline starts" isn't
   there yet (see docs/plan-timeline-venuemagic.md).
 - An event can't be dragged to another track (cut and paste instead).
-- Audio is routed per track (each audio track picks an output device, as in VenueMagic), not per clip, and to a whole
-  device: no picking individual channels of a multichannel interface yet.
+- Audio is routed per track (each audio track picks an output device, as in VenueMagic), not per clip. A multichannel
+  interface's channels can be picked only through ASIO (in pairs, or one channel with the track's Side); through
+  WASAPI a track gets the whole device.

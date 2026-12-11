@@ -36,6 +36,13 @@ public sealed record ShowServices(
     /// library loads later, in the background), DMX outputs, audio (its device opens in the background), playback on
     /// its own thread, and the serial inputs. Returns them, and why the settings couldn't be read, if they couldn't.
     /// </summary>
+    /// <summary>The ASIO driver first, if one is chosen: the default output may be one of its outputs.</summary>
+    static async Task OpenAudioAsync(AudioService audio, AudioSettings settings)
+    {
+        if (settings.AsioDriver is { } asio) await audio.UseAsioAsync(asio);
+        await audio.OpenAsync(settings.DeviceName);
+    }
+
     public static async Task<(ShowServices Services, string? SettingsError)> StartAsync(ILoggerFactory loggers, AppPaths paths, RecentEventsLog log,
                                                                                       IShowThread thread)
     {
@@ -46,7 +53,7 @@ public sealed record ShowServices(
         var outputs = new OutputManager(engine, loggers);
 
         var audio = new AudioService(loggers.CreateLogger<AudioService>()) { MasterVolume = settings.Settings.Audio.MasterVolume };
-        _ = audio.OpenAsync(settings.Settings.Audio.DeviceName);
+        _ = OpenAudioAsync(audio, settings.Settings.Audio);
         var player = new PlaybackManager(engine, audio, new StopwatchClock());
         var playbackLoop = new PlaybackLoop(player, loggers.CreateLogger<PlaybackLoop>());
         playbackLoop.Start();

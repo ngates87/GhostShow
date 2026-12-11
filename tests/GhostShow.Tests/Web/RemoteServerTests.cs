@@ -135,6 +135,14 @@ public sealed partial class RemoteServerTests : IAsyncLifetime
             return Task.FromResult<string?>(null);
         }
 
+        public Task<string?> ChooseAsioAsync(string? driver)
+        {
+            Calls.Add($"asio {driver}");
+            State = State with { AsioDriver = driver };
+            Changed?.Invoke();
+            return Task.FromResult<string?>(null);
+        }
+
         public void SetVolume(double volume) => Calls.Add($"volume {volume}");
 
         public string? TestSound(string? device) => null;
@@ -534,8 +542,10 @@ public sealed partial class RemoteServerTests : IAsyncLifetime
 
         await SendAsync(socket, new { action = "chooseAudioDevice", device = "USB Interface" });
         Assert.Equal("USB Interface", ShowJson.FromNode<AudioSetupState>((await NextAsync(socket, "audioSetup"))["state"]!)!.Device);
+        await SendAsync(socket, new { action = "chooseAsio", driver = "Dante Virtual Soundcard" });
+        Assert.Equal("Dante Virtual Soundcard", ShowJson.FromNode<AudioSetupState>((await NextAsync(socket, "audioSetup"))["state"]!)!.AsioDriver);
         Assert.True((await CommandAsync(socket, new { action = "setVolume", volume = 0.5 }))["ok"]!.GetValue<bool>());
-        Assert.Equal(["device USB Interface", "volume 0.5"], _host.Audio.Calls);
+        Assert.Equal(["device USB Interface", "asio Dante Virtual Soundcard", "volume 0.5"], _host.Audio.Calls);
 
         Assert.True((await CommandAsync(socket, new { action = "watchAudio", on = false }))["ok"]!.GetValue<bool>());
         Assert.Empty(_host.Audio.Watching);
@@ -568,6 +578,7 @@ public sealed partial class RemoteServerTests : IAsyncLifetime
 
         Assert.True((await CommandAsync(socket, new { action = "setVolume", volume = 0.2 }))["ok"]!.GetValue<bool>());   // running the show
         Assert.Contains("operator", (await CommandAsync(socket, new { action = "chooseAudioDevice", device = "USB Interface" }))["error"]!.GetValue<string>());
+        Assert.Contains("operator", (await CommandAsync(socket, new { action = "chooseAsio", driver = "Dante Virtual Soundcard" }))["error"]!.GetValue<string>());
         Assert.Equal(["volume 0.2"], _host.Audio.Calls);
     }
 

@@ -11,7 +11,7 @@ Phase 2 added timelines, show playback and audio. Timelines, playback and audio 
 |---|---|---|
 | `GhostShow.Core` | Engine state and commands, universe model, fixture profiles/patching/validation, storage, diagnostics primitives, timeline model and compiler, players (one per timeline), the playback manager that merges them, and the playback loop | `Microsoft.Extensions.Logging.Abstractions` only |
 | `GhostShow.Dmx` | Output service, device interface, simulator, Open DMX / USB Pro / Art-Net drivers, adapter discovery | Core, `System.IO.Ports` |
-| `GhostShow.Audio` | Audio output (`AudioService`, implementing Core's `IAudioOutput`): devices, streaming WAV/MP3, mixing, device-loss recovery | Core, SoundFlow (MIT) |
+| `GhostShow.Audio` | Audio output (`AudioService`, implementing Core's `IAudioOutput`): devices, streaming WAV/MP3, mixing, device-loss recovery; ASIO interfaces (`Asio/`: one driver at a time, its channels in pairs as outputs, fed from SoundFlow's mixers) | Core, SoundFlow (MIT), NAudio.Asio (MIT, ASIO on Windows) |
 | `GhostShow.Inputs` | Inputs that press show buttons: serial devices (`SerialInputs`, a `SerialInputService` per device: its port, one command per line, retried while missing); Stream Deck, OSC and MIDI later | `System.IO.Ports` |
 | `GhostShow.App` | Avalonia desktop UI | Core, Dmx, Audio, Inputs, Web (Dmx, Audio and Inputs are used at startup and on their setup screens) |
 | `GhostShow.Web` | The web remote: an ASP.NET Core server inside the app, pairing, the live WebSocket, and the web app (`client/`: Svelte, built with Node and embedded); see [remote.md](remote.md) | Core, ASP.NET Core (shared framework) |

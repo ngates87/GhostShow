@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using GhostShow.Audio.Asio;
 using GhostShow.Core.Playback;
 using GhostShow.Core.Timeline;
 using Microsoft.Extensions.Logging;
@@ -18,8 +19,9 @@ public enum AudioDeviceState { Closed, Open, Failed }
 /// <param name="DeviceName">The default output's device in use (or last tried).</param>
 /// <param name="Playing">Instances currently playing or paused, on every device.</param>
 /// <param name="Outputs">The other devices tracks play on, and whether each is open.</param>
+/// <param name="Asio">The ASIO driver in use, if one is chosen.</param>
 public sealed record AudioStatus(AudioDeviceState State, string? DeviceName, int Playing, string? LastError,
-                                 IReadOnlyList<RoutedOutputStatus>? Outputs = null)
+                                 IReadOnlyList<RoutedOutputStatus>? Outputs = null, AsioStatus? Asio = null)
 {
     public IReadOnlyList<RoutedOutputStatus> Outputs { get; init; } = Outputs ?? [];
 
@@ -29,6 +31,11 @@ public sealed record AudioStatus(AudioDeviceState State, string? DeviceName, int
 
 /// <param name="Open">False: not connected or failed to open, retried every few seconds.</param>
 public sealed record RoutedOutputStatus(string Name, bool Open, int Playing);
+
+/// <summary>The ASIO driver chosen, and how it stands.</summary>
+/// <param name="Description">While it's open: "16 outputs · 48 kHz, 24-bit".</param>
+/// <param name="Error">Why it isn't open (it's retried every few seconds); null while it's opening, or open.</param>
+public sealed record AsioStatus(string Driver, bool Open, string? Description, string? Error);
 
 /// <summary>
 /// Show audio through SoundFlow (MIT; miniaudio underneath: WASAPI, Core Audio, PulseAudio/ALSA). One SoundFlow
@@ -40,6 +47,11 @@ public sealed record RoutedOutputStatus(string Name, bool Open, int Playing);
 /// on the playback thread. Until a routed device is open (not plugged in, or still opening) its cues play on the
 /// default output, and the device is retried every 3 s; when it opens or is lost, <see cref="Generation"/> goes up and
 /// the player restarts its sounds where they belong.
+///
+/// ASIO (pro interfaces, some of which show up no other way): one driver at a time is used (<see cref="UseAsioAsync"/>),
+/// and its channels, in pairs, are outputs like any other ("ASIO: {driver} 1+2"), for the default output or a track.
+/// Its sample rate is left as it is set, and sounds are converted to it. If the interface goes, its sounds move to the
+/// default output (or, if that was on it, the system's default) and the driver is opened again every 10 s until it's back.
 ///
 /// Files are streamed (not loaded whole) and decoded by miniaudio, converting to the device's sample rate and channels:
 /// WAV and MP3, plus FLAC. Opening a file takes ~15 ms;
@@ -55,6 +67,12 @@ public sealed record RoutedOutputStatus(string Name, bool Open, int Playing);
 public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
 {
     static readonly TimeSpan RecoveryInterval = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// How often a missing ASIO interface is looked for: less often than a sound card, as opening a driver whose interface
+    /// isn't there is slow, and some drivers say so in a window of their own.
+    /// </summary>
+    static readonly TimeSpan AsioRetryInterval = TimeSpan.FromSeconds(10);
 
     /// <summary>
     /// miniaudio's null backend (a silent real-time device). SoundFlow 1.4.2's MiniAudioBackend enum is offset by one
@@ -76,6 +94,12 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
     /// <summary>Routed devices by name; null while not open (missing, failed, or opening).</summary>
     readonly Dictionary<string, AudioPlaybackDevice?> _routed = new();
     readonly HashSet<string> _opening = new();
+    readonly AsioDrivers _asioDrivers;
+    readonly SemaphoreSlim _asioGate = new(1, 1);   // one driver opened or closed at a time
+    AsioOutput? _asio;              // under _lock
+    string? _asioDriver;            // the driver chosen (null: none)
+    string? _asioError;             // why it isn't open
+    long _asioRetryAt;              // Stopwatch timestamp: not tried again before
     AudioPlaybackDevice? _device;
     string? _requestedDevice;
     double _masterVolume = 1.0;
@@ -131,9 +155,11 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
         _loading.TryGetValue(path, out int count) && count > 0 || (_lengths.TryGetValue(path, out var length) && length is null);
 
     /// <param name="useNullDevice">Use miniaudio's null backend: a real-time device that outputs nothing (tests, headless runs).</param>
-    public AudioService(ILogger logger, bool useNullDevice = false)
+    /// <param name="asio">The ASIO drivers it may use: those installed (the default), or a test's.</param>
+    public AudioService(ILogger logger, bool useNullDevice = false, AsioDrivers? asio = null)
     {
         _logger = logger;
+        _asioDrivers = asio ?? AsioDrivers.Installed;
         _engine = new MiniAudioEngine(useNullDevice ? [NullBackend] : null);
         _engine.DeviceStopped += OnDeviceStopped;
         _recovery = new Timer(_ => TryRecover(), null, Timeout.Infinite, Timeout.Infinite);
@@ -149,13 +175,19 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
                 var outputs = _routed.OrderBy(r => r.Key, StringComparer.CurrentCultureIgnoreCase)
                     .Select(r => new RoutedOutputStatus(r.Key, r.Value is not null, r.Value is null ? 0 : playing.Count(i => i.Device == r.Value)))
                     .ToList();
-                return _status with { Playing = playing.Count, Outputs = outputs };
+                var asio = _asioDriver is { } driver
+                    ? new AsioStatus(driver, _asio is not null, _asio?.Description, _asio is null ? _asioError : null)
+                    : null;
+                return _status with { Playing = playing.Count, Outputs = outputs, Asio = asio };
             }
         }
     }
 
     /// <summary>Raised (on any thread) when the device opens, fails or recovers.</summary>
     public event Action? StatusChanged;
+
+    /// <summary>Raised (on a worker thread) when the outputs there are change: an ASIO driver opened, closed or was lost.</summary>
+    public event Action? DevicesChanged;
 
     /// <summary>Raised (on a worker thread) when a file's length has been measured, so timelines can be recompiled.</summary>
     public event Action<string>? LengthMeasured;
@@ -175,15 +207,165 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
         }
     }
 
-    /// <summary>Output device names; the default device first. Runs off the calling thread.</summary>
+    /// <summary>Output device names; the default device first, then the ASIO driver's outputs if one is open. Runs off the calling thread.</summary>
     public Task<IReadOnlyList<string>> ListDevicesAsync() => Task.Run(() =>
     {
         lock (_lock)
         {
             _engine.UpdateAudioDevicesInfo();
-            return (IReadOnlyList<string>)_engine.PlaybackDevices.OrderByDescending(d => d.IsDefault).Select(d => d.Name).ToList();
+            return (IReadOnlyList<string>)[.. _engine.PlaybackDevices.OrderByDescending(d => d.IsDefault).Select(d => d.Name), .. _asio?.OutputNames ?? []];
         }
     });
+
+    /// <summary>The ASIO drivers installed on this computer, by name (from the registry: none of them is opened).</summary>
+    public IReadOnlyList<string> InstalledAsioDrivers()
+    {
+        try
+        {
+            return _asioDrivers.List();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _logger.LogWarning("Couldn't list the ASIO drivers: {Error}", ex.Message);
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Uses an ASIO driver's outputs (null: none): the one in use is closed (sounds on it move to the default output), the
+    /// new one opened and started, and the default output and tracks routed to its outputs go there. Runs off the calling
+    /// thread. Returns why it couldn't be opened (it's tried again every 10 s), or null.
+    /// </summary>
+    public Task<string?> UseAsioAsync(string? driver) => Task.Run(() =>
+    {
+        _asioGate.Wait();
+        try
+        {
+            AsioOutput? old;
+            lock (_lock)
+            {
+                if (_disposed) return null;
+                _asioDriver = driver;
+                if (_asio is not null && _asio.Driver == driver) return null;
+                old = _asio;
+                _asio = null;
+                _asioError = null;
+                if (old is not null) CloseAsioDevices();
+            }
+            if (old is not null)
+            {
+                old.Dispose();
+                _logger.LogInformation("ASIO: {Driver} closed.", old.Driver);
+                DevicesChanged?.Invoke();
+            }
+            StatusChanged?.Invoke();
+            return driver is null ? null : OpenAsio(driver);
+        }
+        finally
+        {
+            _asioGate.Release();
+        }
+    });
+
+    /// <summary>
+    /// With the ASIO gate held: opens the chosen driver (not under the lock: a driver can take seconds), then moves the
+    /// default output and routed tracks that belong on it there. Returns why it couldn't, or null.
+    /// </summary>
+    string? OpenAsio(string driver)
+    {
+        AsioOutput output;
+        try
+        {
+            output = AsioOutput.Open(driver, _asioDrivers, _engine, _format, _logger);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            string error = $"Couldn't open {driver}: {ex.Message}";
+            lock (_lock)
+            {
+                _asioError = error;
+                _asioRetryAt = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(AsioRetryInterval.TotalSeconds * System.Diagnostics.Stopwatch.Frequency);
+            }
+            if (_reported.TryAdd($"asio {driver}: {ex.Message}", 0))
+                _logger.LogError("ASIO: couldn't open {Driver} ({Error}); its outputs play on the default output, and it's tried again every {Seconds} s.",
+                                 driver, ex.Message, AsioRetryInterval.TotalSeconds);
+            StatusChanged?.Invoke();
+            _recovery.Change(RecoveryInterval, RecoveryInterval);
+            return error;
+        }
+
+        List<string> routed;
+        bool moveDefault, unwanted;
+        lock (_lock)
+        {
+            unwanted = _disposed || _asioDriver != driver;
+            if (!unwanted) _asio = output;
+        }
+        if (unwanted)
+        {
+            output.Dispose();   // closed, or another chosen, while it opened
+            return null;
+        }
+        lock (_lock)
+        {
+            _asioError = null;
+            output.Lost += reason => OnAsioLost(output, reason);
+            routed = _routed.Where(r => r.Value is null && AsioOutput.IsAsio(r.Key)).Select(r => r.Key).ToList();
+            moveDefault = AsioOutput.IsAsio(_requestedDevice) && _status.DeviceName != _requestedDevice;
+        }
+        _logger.LogInformation("ASIO: {Driver} open, {Description}.", driver, output.Description);
+        if (moveDefault) Open(_requestedDevice);
+        foreach (var name in routed) OpenRouted(name);
+        DevicesChanged?.Invoke();
+        StatusChanged?.Invoke();
+        return null;
+    }
+
+    /// <summary>
+    /// Under _lock: drops the devices on the ASIO interface. Routed ones stay wanted (their sounds play on the default
+    /// output until it's back); if the default output was on it, it goes to the system's default meanwhile.
+    /// </summary>
+    void CloseAsioDevices()
+    {
+        var routed = _routed.Where(r => r.Value is AsioChannelDevice).Select(r => r.Key).ToList();
+        foreach (var name in routed) CloseRouted(name);
+        // Their sounds were dropped: the player starts them again, on the default output.
+        if (routed.Count > 0) _generation++;
+        if (_device is AsioChannelDevice)
+        {
+            CloseDevice();
+            _generation++;
+            SetStatus(_status with { State = AudioDeviceState.Failed, LastError = "Its ASIO interface closed." });
+            _recovery.Change(TimeSpan.Zero, RecoveryInterval);   // the system's default meanwhile, at once
+        }
+    }
+
+    /// <summary>The ASIO interface went: its sounds move to the default output, and the driver is opened again every 10 s.</summary>
+    void OnAsioLost(AsioOutput output, string reason)
+    {
+        _asioGate.Wait();
+        try
+        {
+            lock (_lock)
+            {
+                if (_asio != output) return;
+                _asio = null;
+                _asioError = $"{output.Driver}: {reason}.";
+                _asioRetryAt = System.Diagnostics.Stopwatch.GetTimestamp() + (long)(RecoveryInterval.TotalSeconds * System.Diagnostics.Stopwatch.Frequency);
+                CloseAsioDevices();
+            }
+            output.Dispose();
+        }
+        finally
+        {
+            _asioGate.Release();
+        }
+        _logger.LogError("ASIO: {Driver}: {Reason}. Its sounds play on the default output; it's opened again every {Seconds} s.",
+                         output.Driver, reason, AsioRetryInterval.TotalSeconds);
+        DevicesChanged?.Invoke();
+        StatusChanged?.Invoke();
+        _recovery.Change(RecoveryInterval, RecoveryInterval);
+    }
 
     /// <summary>
     /// Opens the default output by name (null: the system default; a name that isn't present falls back to the system
@@ -204,6 +386,21 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
         {
             if (_disposed) return false;
             CloseDevice();
+            if (AsioOutput.IsAsio(deviceName))
+            {
+                if (_asio?.OpenDevice(deviceName!) is { } asioDevice)
+                {
+                    _device = asioDevice;
+                    _device.MasterMixer.Volume = (float)_masterVolume;
+                    _generation++;
+                    SetStatus(new AudioStatus(AudioDeviceState.Open, deviceName, 0, null));
+                    _logger.LogInformation("Audio output: {Device}.", deviceName);
+                    return true;
+                }
+                if (_reported.TryAdd($"default {deviceName}", 0))
+                    _logger.LogWarning("Audio device '{Device}' isn't available (its ASIO interface isn't open); using the system default until it is.", deviceName);
+                deviceName = null;   // the system's default meanwhile
+            }
             try
             {
                 _engine.UpdateAudioDevicesInfo();
@@ -268,8 +465,9 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
         {
             stream = File.OpenRead(cue.Path);
             // The format overload makes miniaudio convert to the device's rate and channels while decoding. The
-            // other constructor doesn't: a 44.1 kHz or mono file then plays at the wrong speed (measured).
-            provider = new StreamDataProvider(_engine, _format, stream);
+            // other constructor doesn't: a 44.1 kHz or mono file then plays at the wrong speed (measured). An ASIO
+            // interface's rate is its own (44.1 kHz, 96 kHz…), so it's the device's format, not the service's.
+            provider = new StreamDataProvider(_engine, device.Format, stream);
             lock (_lock)
             {
                 if (_disposed || !_instances.TryGetValue(eventId, out var current) || current != placeholder)
@@ -370,6 +568,18 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
         {
             if (_disposed || !_routed.TryGetValue(name, out var existing)) return true;
             if (existing is not null) return true;
+            if (AsioOutput.IsAsio(name))
+            {
+                if (_asio?.OpenDevice(name) is not { } asioDevice)
+                {
+                    ReportOutputOnce(name, _asio is null
+                        ? "its ASIO interface isn't open; its tracks play on the default output until it is"
+                        : "the ASIO interface has no such output; its tracks play on the default output");
+                    return false;
+                }
+                UseRouted(name, asioDevice);
+                return true;
+            }
             try
             {
                 _engine.UpdateAudioDevicesInfo();
@@ -380,13 +590,8 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
                     return false;
                 }
                 var device = _engine.InitializePlaybackDevice(info, _format, new MiniAudioDeviceConfig());
-                device.MasterMixer.Volume = (float)_masterVolume;
                 device.Start();
-                _routed[name] = device;
-                _logger.LogInformation("Audio output opened: {Device}.", name);
-                // Sounds meant for it are on the default output: the player moves them (restarting every sound once).
-                if (_instances.Values.Any(i => i.FallbackFor == name)) _generation++;
-                StatusChanged?.Invoke();
+                UseRouted(name, device);
                 return true;
             }
             catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -395,6 +600,17 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
                 return false;
             }
         }
+    }
+
+    /// <summary>Under _lock: a routed device is open (and started).</summary>
+    void UseRouted(string name, AudioPlaybackDevice device)
+    {
+        device.MasterMixer.Volume = (float)_masterVolume;
+        _routed[name] = device;
+        _logger.LogInformation("Audio output opened: {Device}.", name);
+        // Sounds meant for it are on the default output: the player moves them (restarting every sound once).
+        if (_instances.Values.Any(i => i.FallbackFor == name)) _generation++;
+        StatusChanged?.Invoke();
     }
 
     /// <summary>
@@ -421,7 +637,7 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
     {
         // The format overload makes miniaudio convert to the device's rate and channels while decoding. The
         // other constructor doesn't: a 44.1 kHz or mono file then plays at the wrong speed (measured).
-        return Play(device, stream, new StreamDataProvider(_engine, _format, stream), volume, loopFrom, fileOffset, fallback, side);
+        return Play(device, stream, new StreamDataProvider(_engine, device.Format, stream), volume, loopFrom, fileOffset, fallback, side);
     }
 
     /// <summary>Starts a player for an opened file on a device (caller holds the lock). Disposes the provider if it fails.</summary>
@@ -430,7 +646,7 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
     {
         try
         {
-            var player = new SoundPlayer(_engine, _format, provider) { Volume = (float)volume, IsLooping = loopFrom is not null };
+            var player = new SoundPlayer(_engine, device.Format, provider) { Volume = (float)volume, IsLooping = loopFrom is not null };
             if (side != AudioSide.Stereo) player.AddModifier(new AudioSideModifier(side));
             if (loopFrom is { } loopStart) player.SetLoopPoints(loopStart, null);
             var instance = new Instance(player, provider, stream, device, fallback);
@@ -648,6 +864,29 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
         bool ok = true;
         bool defaultDown;
         List<string> missing;
+        string? asio;
+        lock (_lock)
+        {
+            if (_disposed) return;
+            asio = _asioDriver is not null && _asio is null ? _asioDriver : null;
+        }
+        if (asio is not null)
+        {
+            // Opening it (when it's due) moves the default output and routed tracks onto it.
+            if (System.Diagnostics.Stopwatch.GetTimestamp() >= Interlocked.Read(ref _asioRetryAt) && _asioGate.Wait(0))
+            {
+                try
+                {
+                    lock (_lock) asio = _asioDriver is not null && _asio is null ? _asioDriver : null;
+                    if (asio is not null && OpenAsio(asio) is null) asio = null;
+                }
+                finally
+                {
+                    _asioGate.Release();
+                }
+            }
+            ok &= asio is null;
+        }
         lock (_lock)
         {
             if (_disposed) return;
@@ -747,6 +986,7 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
 
     public void Dispose()
     {
+        AsioOutput? asio;
         lock (_lock)
         {
             if (_disposed) return;
@@ -755,8 +995,11 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
             foreach (var name in _routed.Keys.ToList()) CloseRouted(name);
             _routed.Clear();
             CloseDevice();
+            asio = _asio;
+            _asio = null;
             SetStatus(new AudioStatus(AudioDeviceState.Closed, null, 0, null));
         }
+        asio?.Dispose();   // stops the interface and releases the driver (left open, some drivers stay locked)
         _engine.Dispose();
     }
 }

@@ -8,7 +8,8 @@ namespace GhostShow.Server;
 
 /// <summary>
 /// The show computer's sound, for the Audio screen (here and on devices, see <see cref="IAudioSetup"/>): the default
-/// output and master volume (its settings), how its outputs stand, and the show's sound files. Called on the show's thread.
+/// output, master volume and ASIO driver (its settings), how its outputs stand, and the show's sound files. Called on the
+/// show's thread.
 /// </summary>
 public sealed class LocalAudioSetup : IAudioSetup
 {
@@ -61,6 +62,19 @@ public sealed class LocalAudioSetup : IAudioSetup
         return opened ? null : $"Couldn't open {device ?? "the system default"}; it will be retried every few seconds.";
     }
 
+    public async Task<string?> ChooseAsioAsync(string? driver)
+    {
+        if (driver != _settings.Audio.AsioDriver)
+        {
+            _settings.Audio = _settings.Audio with { AsioDriver = driver };
+            _ = _saveSettings();
+        }
+        Refresh();
+        string? error = await _audio.UseAsioAsync(driver);
+        Refresh();
+        return error;
+    }
+
     public void SetVolume(double volume)
     {
         volume = Math.Clamp(volume, 0, 1);
@@ -85,7 +99,19 @@ public sealed class LocalAudioSetup : IAudioSetup
                 AudioDeviceState.Failed => "Not available (retrying every few seconds)",
                 _ => "Closed",
             },
-            status.State != AudioDeviceState.Open, status.LastError, RoutedOutputs(status), Sounds());
+            status.State != AudioDeviceState.Open, status.LastError, RoutedOutputs(status), Sounds())
+        {
+            AsioDriver = _settings.Audio.AsioDriver,
+            AsioDrivers = _audio.InstalledAsioDrivers(),
+            AsioStatus = status.Asio switch
+            {
+                null => "",
+                { Open: true, Description: var description } => $"Open: {description}",
+                { Error: { } error } => $"Not available: {error} (tried again every few seconds)",
+                _ => "Opening…",
+            },
+            AsioFaulted = status.Asio is { Open: false, Error: not null },
+        };
         if (state.SameAs(State)) return;
         State = state;
         Changed?.Invoke();

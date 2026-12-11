@@ -139,6 +139,7 @@ static async Task<int> Run(string[] args)
     IAudioOutput audio = audioService ?? (IAudioOutput)new ConsoleAudioOutput();
     if (audioService is not null)
     {
+        if (settings.Audio.AsioDriver is { } asio) await audioService.UseAsioAsync(asio);
         await audioService.OpenAsync(settings.Audio.DeviceName);
         audioService.MasterVolume = settings.Audio.MasterVolume;
         MeasureAudioFiles(session, timeline, audioService);

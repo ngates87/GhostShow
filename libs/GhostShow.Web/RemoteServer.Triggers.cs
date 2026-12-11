@@ -14,7 +14,7 @@ namespace GhostShow.Web;
 public sealed partial class RemoteServer
 {
     static readonly HashSet<string> TriggerActions = ["armTriggers", "triggerOn", "resetTrigger", "learning", "watchInputs", "refreshPorts", "pickPort", "enableInput",
-                                                         "watchAudio", "chooseAudioDevice", "setVolume", "watchDiagnostics"];
+                                                         "watchAudio", "chooseAudioDevice", "chooseAsio", "setVolume", "watchDiagnostics"];
 
     /// <summary>The trigger states last sent (null: send them again, as after a hello).</summary>
     volatile string? _triggersSent;
@@ -40,6 +40,7 @@ public sealed partial class RemoteServer
             "watchAudio" => WatchAudio(connection, On()),
             "watchDiagnostics" => WatchDiagnostics(connection, On()),
             "chooseAudioDevice" => ChooseAudioDevice(message["device"]?.GetValue<string>()),
+            "chooseAsio" => ChooseAsio(message["driver"]?.GetValue<string>()),
             "setVolume" => SetVolume(message["volume"]?.GetValue<double>() ?? throw new FormatException("No volume.")),
             _ => $"Unknown command {action}.",
         };
@@ -135,6 +136,13 @@ public sealed partial class RemoteServer
     string? ChooseAudioDevice(string? device)
     {
         var choosing = _host.Audio.ChooseDeviceAsync(device);
+        return choosing.IsCompleted ? choosing.Result : null;
+    }
+
+    /// <summary>Not waited for either: a driver can take seconds to open (the state says how it went).</summary>
+    string? ChooseAsio(string? driver)
+    {
+        var choosing = _host.Audio.ChooseAsioAsync(driver);
         return choosing.IsCompleted ? choosing.Result : null;
     }
 

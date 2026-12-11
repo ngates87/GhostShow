@@ -37,6 +37,8 @@ public sealed class ShowServer
         Library = new LocalFixtureLibrary(session, paths, settings, logger);
         Triggers = new ShowTriggers(session, Playback, Blackout);
         AudioOutputs = new AudioOutputs(services.Audio);
+        // An ASIO driver opened or went: its outputs join or leave the lists.
+        services.Audio.DevicesChanged += () => thread.Post(() => _ = AudioOutputs.RefreshAsync());
         Files = new ShowFiles(session, settings, paths, SaveSettingsAsync, thread);
         Control = new ShowControl(session, Playback, Triggers, Files, () => FocusedTimeline(),
                                   () => { Blackout(); DeviceBlackout?.Invoke(); }, AudioOutputs.PlayTestSound);

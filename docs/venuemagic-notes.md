@@ -1,6 +1,6 @@
 # VenueMagic notes
 
-How VenueMagic 3/4 behaves, for settling "do it the VenueMagic way" questions. There are two sources:
+How VenueMagic 3/4 behaves, for settling "do it the VenueMagic way" questions. There are three sources:
 
 - **The VenueMagic 3 help file** (`VM3Help.chm`, © 2023, a copy on the user's machine, read 2026-11-05). This is the
   more exact source. Pages are cited as "help: page title".
@@ -9,6 +9,9 @@ How VenueMagic 3/4 behaves, for settling "do it the VenueMagic way" questions. T
   [YouTube channel](https://www.youtube.com/@VenueMagic/videos). The most useful are Cue Buttons and Cue List (15 of
   20), Control Tracks: Channel Merging (12), Channel Routing (17), Event Groups (20), Timeline Queuing with Pause
   event, Top 10 New Features in 3.0, and "Secrets of the VenueMagic Masters: Events" parts 1-8.
+
+- **The VenueMagic 3.6 manual** (PDF, a copy on the user's machine, read 2026-12-11; its licence forbids passing it on,
+  so it isn't in the repo). Pages are cited as "manual p. N".
 
 VenueMagic calls them "cue buttons" and the "cue list" (the captions say "Q").
 
@@ -151,6 +154,16 @@ From help: Serial/UDP Port Input/Output, Setup Serial Port, Serial Input Command
   page, unless "play all" is on.
 - A track's master volume can follow an external input.
 
+## Audio outputs and ASIO
+
+- **Audio outputs** are named by the user, one is the default ("[D]"), and each shows Ready or Error. "Add Audio Output"
+  takes a base name, a starting device and a count, to name a multi-channel card's outputs in one go (manual pp. 278-281).
+- **ASIO** is set up in its own window: Enable ASIO, one device (only one ASIO interface at a time), and a sample rate.
+  ASIO is needed for 24-bit files. Sound effects don't work on ASIO outputs (manual p. 88).
+- An audio track on an ASIO output picks its **left channel and right channel** separately from the interface's
+  channels. Its channel options are Stereo, Left only, Right only, and Mix R+L (ASIO only) (manual pp. 88, 280).
+- Mixdown can write a separate file for each audio output.
+
 ## What this means for GhostShow
 
 - Show buttons, copies per press, the Playing list and Run Timeline events already follow cue buttons and the cue list.
@@ -168,5 +181,11 @@ From help: Serial/UDP Port Input/Output, Setup Serial Port, Serial Input Command
   `\\.\COM5`), followed by each `CSerialInputCommand` ([len]command `BTN24`, bytes, and a level range to 100.0). Buttons
   take it as "Trigger cue on external source", with a threshold.
 - **Auto play on project load** is VenueMagic's answer to starting the show without a key.
+- **ASIO** (2026-12-11): one driver at a time, picked on the Audio screen, as in VenueMagic. Rather than a left and a
+  right channel per track, its channels are outputs in pairs ("ASIO: driver 1+2", "3+4"…) that any track or the default
+  output can pick, and the track's Side (both of the file's channels mixed into one side, like Mix R+L) picks one channel
+  of a pair. That reaches every channel without a new kind of track setting; a stereo pair split across two odd channels
+  (2 and 5, say) isn't possible. The interface keeps its own sample rate (a Dante network or another program may depend
+  on it) and files are converted to it, so there's no sample-rate setting.
 - **Worth considering later:** foreground-style queueing and crossfading for timelines that replace one another, the cue list's pause/resume/stop-all triggers, a per-start master volume and lamp level, trigger probability
   and delay, random or shuffled multi-events, an event status view, and a schedule.

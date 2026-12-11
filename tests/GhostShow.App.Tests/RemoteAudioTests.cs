@@ -30,6 +30,12 @@ public class RemoteAudioTests : IDisposable
             return Task.FromResult<string?>(null);
         }
 
+        public Task<string?> ChooseAsioAsync(string? driver)
+        {
+            Calls.Add($"asio {driver}");
+            return Task.FromResult<string?>(driver == "Broken ASIO" ? "Couldn't open Broken ASIO: no interface" : null);
+        }
+
         public void SetVolume(double volume) => Calls.Add($"volume {volume}");
 
         public string? TestSound(string? device)
@@ -75,5 +81,29 @@ public class RemoteAudioTests : IDisposable
         Assert.Equal("Gone isn't connected.", screen.Message);
 
         Assert.Equal(["volume 0.4", "device Speakers", "test ", "test Gone"], _showComputer.Calls);
+    }
+
+    [Fact]
+    public void The_ASIO_driver_is_picked_from_the_show_computer_s_and_says_how_it_went()
+    {
+        var screen = Screen();
+        Assert.True(screen.NoAsioDrivers);   // none installed: the screen says so
+
+        _showComputer.Says(AudioSetupState.Empty with { AsioDrivers = ["Focusrite USB ASIO", "Broken ASIO"] });
+        Assert.False(screen.NoAsioDrivers);
+        Assert.Equal(["Off", "Focusrite USB ASIO", "Broken ASIO"], screen.AsioDrivers.Select(d => d.Label));
+        Assert.Equal("Off", screen.SelectedAsioDriver?.Label);
+
+        screen.SelectedAsioDriver = screen.AsioDrivers[1];
+        Assert.Null(screen.Message);   // opened: the Status line says how it stands
+        screen.SelectedAsioDriver = screen.AsioDrivers[2];
+        Assert.Equal("Couldn't open Broken ASIO: no interface", screen.Message);
+        Assert.Equal(["asio Focusrite USB ASIO", "asio Broken ASIO"], _showComputer.Calls);
+
+        // Chosen on the show computer, where it's since been uninstalled: still shown, and not asked for again.
+        _showComputer.Says(AudioSetupState.Empty with { AsioDriver = "Old ASIO", AsioStatus = "Not available: gone", AsioFaulted = true });
+        Assert.Equal("Old ASIO (not installed)", screen.SelectedAsioDriver?.Label);
+        Assert.Equal(("Not available: gone", true), (screen.AsioStatus, screen.AsioFaulted));
+        Assert.Equal(2, _showComputer.Calls.Count);
     }
 }
