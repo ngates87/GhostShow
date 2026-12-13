@@ -170,6 +170,7 @@ public class UiTests
         Assert.InRange(track.Volume, 0.3, 0.7);
         Assert.Contains(header.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == $"{track.Volume * 100:0}%");
         rig.Editor.UndoCommand.Execute(null);
+        rig.RoundTrip();
         Assert.Equal(1.0, track.Volume);
     });
 
@@ -254,6 +255,7 @@ public class UiTests
         Assert.Equal("5 channels", row.Subtitle);   // not its name again
         Assert.Contains("5 channels", row.SubtitleTip);
         rig.Editor.UndoCommand.Execute(null);
+        rig.RoundTrip();   // (over the connection, the server undoes)
         Assert.Equal(("Lighting 2", 0), (row.Track.Name, row.Track.Channels.Count));
 
         // The first track (Red of Entry LED, already named): what it controls is under its name.
@@ -405,6 +407,7 @@ public class UiTests
         Assert.Empty(rig.Lighting.Events);
         Assert.Equal(0, rig.Lighting.Channels[0].StartLevel);
         rig.Editor.UndoCommand.Execute(null);   // one step brings both back
+        rig.RoundTrip();
         Assert.Single(rig.Lighting.Events);
         Assert.Equal(255, rig.Lighting.Channels[0].StartLevel);
     });
@@ -1857,6 +1860,7 @@ public class UiTests
         Assert.Null(timeline.Length);
         Assert.Equal(14m, box.Value);
         editor.UndoCommand.Execute(null);
+        rig.RoundTrip();
         Assert.Equal(S(20), timeline.Length);
     });
 }

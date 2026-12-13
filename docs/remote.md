@@ -159,6 +159,8 @@ Audio shows the show computer's devices and the files used by the show; its sett
     in a loop finish its pass, then stop. Each entry of the status's running list has `loop` and `oneOnly`.
   - **Watch:** `watch` (`timeline`) says which timeline the device shows. The show computer loads it and sends its
     problems and status.
+  - **Ping:** `ping` does nothing. Its answer comes once the show computer has dealt with everything the device sent
+    before it, and after the changes those made: a way to wait for them (the UI tests do).
   - **Sound files:** `audio` (`file`, as the show names it) asks for a sound file's length and waveform.
   - **Test tone:** `testSound` (`output`, one of the show's audio outputs, or none for Main; `side`) plays a test tone
     on the show computer, where that output is patched there.

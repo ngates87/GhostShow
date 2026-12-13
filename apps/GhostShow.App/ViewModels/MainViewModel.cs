@@ -68,7 +68,8 @@ public sealed partial class MainViewModel : ShellViewModel
     }
 
     MainViewModel(ShowServer server, IStorageProvider storage, ISaveChangesPrompt savePrompt, ILogger logger, RemoteShow? window)
-        : base(window?.Session ?? server.Services.Session, window?.Services ?? ShellServicesOf(server))
+        : base(window?.Session ?? server.Services.Session,
+               window is null ? ShellServicesOf(server) : window.Services with { Triggers = new WindowTriggers(window.Triggers, server.Triggers) })
     {
         _server = server;
         _window = window;
@@ -241,6 +242,9 @@ public sealed partial class MainViewModel : ShellViewModel
 
     /// <summary>The show the screens work on: the server's, or over the connection the window's copy of it.</summary>
     internal ShowSession ScreenSession => Session;
+
+    /// <summary>The window's own connection, when it works the show over it.</summary>
+    internal RemoteShow? Connection => _window;
     public AudioViewModel Audio { get; }
     public SetupGuideViewModel Guide { get; }
     public DiagnosticsViewModel Diagnostics { get; }

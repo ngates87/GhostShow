@@ -104,6 +104,25 @@ sealed class WindowRig : IDisposable
         Pump(50);
     }
 
+    /// <summary>
+    /// Over the connection, waits until the server has dealt with everything the window sent (an edit, an undo, a key)
+    /// and the window has what came back. Clicks, drags and keys wait for it themselves. Without the connection,
+    /// there's nothing to wait for.
+    /// </summary>
+    public void RoundTrip()
+    {
+        if (ViewModel.Connection is not { } connection) return;
+        var answered = connection.CatchUpAsync();
+        var until = DateTime.UtcNow.AddSeconds(5);
+        while (!answered.IsCompleted && DateTime.UtcNow < until)
+        {
+            Dispatcher.UIThread.RunJobs();
+            Thread.Sleep(1);
+        }
+        Assert.True(answered.IsCompleted, "The server didn't answer in 5 seconds.");
+        Pump(30);   // what arrived before the answer is waiting to be applied
+    }
+
     /// <summary>Lets the UI thread catch up: layout, bindings, posted work.</summary>
     public static void Pump(int milliseconds = 100)
     {
@@ -125,6 +144,7 @@ sealed class WindowRig : IDisposable
         Window.MouseDown(at, button, modifiers);
         Window.MouseUp(at, button, modifiers);
         Pump(50);
+        RoundTrip();
     }
 
     public void DoubleClick(Point at)
@@ -145,6 +165,7 @@ sealed class WindowRig : IDisposable
         }
         Window.MouseUp(to, MouseButton.Left);
         Pump(100);
+        RoundTrip();
     }
 
     public void Key(Key key, RawInputModifiers modifiers = RawInputModifiers.None)
@@ -152,6 +173,7 @@ sealed class WindowRig : IDisposable
         KeyDown(key, modifiers);
         Window.KeyRelease(key, modifiers, PhysicalKey.None, null);
         Pump(20);
+        RoundTrip();
     }
 
     /// <summary>Presses a key without letting go, as when it's held down (again: as when it repeats).</summary>
@@ -159,6 +181,7 @@ sealed class WindowRig : IDisposable
     {
         Window.KeyPress(key, modifiers, PhysicalKey.None, null);
         Pump(80);
+        RoundTrip();
     }
 
     public void Type(string text)

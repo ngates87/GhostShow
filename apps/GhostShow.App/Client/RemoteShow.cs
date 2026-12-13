@@ -65,6 +65,12 @@ sealed class RemoteShow
 
     public ShowSession Session { get; }
     public RemoteLink Link { get; }
+
+    /// <summary>
+    /// Done once the show computer has dealt with everything sent before it (edits, undo, inputs), and the changes
+    /// they made have arrived here: they're applied to this copy once the UI thread runs what's waiting.
+    /// </summary>
+    public Task<string?> CatchUpAsync() => Link.RequestAsync("ping");
     public RemotePlayback Playback { get; }
     public AudioDeviceList AudioDevices { get; }
     public RemoteEdits Edits { get; }

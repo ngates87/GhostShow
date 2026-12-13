@@ -464,6 +464,7 @@ public sealed partial class RemoteServer : IAsyncDisposable
             "restart" => control.Transport(TransportAction.Restart, null),
             "seek" => control.Transport(TransportAction.Seek, position),
             "watch" => Watch(connection, Id("timeline")),
+            "ping" => null,   // answered after everything sent before it (a device's commands run one at a time)
             "edit" => ApplyEdit(connection, message),
             "undo" => UndoOrRedo(connection, message, undo: true),
             "redo" => UndoOrRedo(connection, message, undo: false),

@@ -16,7 +16,7 @@ public sealed partial class RemoteServer
     ];
 
     /// <summary>Sent many times a second while a fader moves, so they aren't logged.</summary>
-    static readonly HashSet<string> QuietActions = ["watchLevels", "setChannel", "setFixtureChannel", "setFixtureControl"];
+    static readonly HashSet<string> QuietActions = ["ping", "watchLevels", "setChannel", "setFixtureChannel", "setFixtureControl"];
 
     /// <summary>On the show's thread: a command from a device's Lighting screens. Returns why it couldn't be done, or null.</summary>
     string? LightingCommand(RemoteConnection connection, string action, JsonObject message)

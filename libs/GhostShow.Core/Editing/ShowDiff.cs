@@ -14,8 +14,9 @@ namespace GhostShow.Core.Editing;
 /// What it compares, per object, by its public settable properties:
 /// - values (numbers, strings, enums, times, IDs, and records such as a lane's target) by equality;
 /// - model objects (a clip's effect) by reference: the same object is compared inside; another one is a set;
-/// - lists by their items: inserts, removes and moves for items with an ID (events, tracks, lanes), or the whole list
-///   for items without one (handles), then each item that was there before is compared inside;
+/// - lists by their items: inserts, removes and moves for items with an ID (events, tracks, lanes); for items without
+///   one (handles, universes), inserts or removes by index where items were added or taken away in one place, or else
+///   the whole list; then each item that was there before is compared inside;
 /// - sets of values (the timeline tree's folders) by their contents, as a whole.
 /// </summary>
 sealed class ShowDiff
@@ -133,12 +134,8 @@ sealed class ShowDiff
         var sample = after.Length > 0 ? after[0] : before.Length > 0 ? before[0] : null;
         if (sample is null || ModelPaths.IdOf(sample) is null)
         {
-            if (!ReferenceEquals(beforeList, now) || before.Length != after.Length || !Same(now, before))
-            {
-                var copy = (IList)Activator.CreateInstance(listType.IsInterface ? typeof(List<>).MakeGenericType(ModelPaths.ItemTypeOf(listType)) : listType)!;
-                foreach (var item in after) copy.Add(item);
-                ops.Add(new SetOp(path.Value, copy));
-            }
+            // (The list itself replaced by one with the same items, as a handle sort does, isn't a change.)
+            if (before.Length != after.Length || !Same(now, before)) DiffByIndex(before, after, listType, path, ops);
             for (int i = 0; i < after.Length; i++)
                 if (after[i] is { } item && _values.ContainsKey(item)) DiffObject(item, path.At(i), ops);
             return;
@@ -170,6 +167,35 @@ sealed class ShowDiff
         }
         foreach (var item in after)
             if (item is not null && _values.ContainsKey(item)) DiffObject(item, new PathTo(path, ModelPaths.IdOf(item).ToString(), -1), ops);
+    }
+
+    /// <summary>
+    /// A list whose items have no ID (handles, universes), addressed by index: items added in one place, or taken away
+    /// from one place, are inserts or removes there, so the items that stay are the same objects on every device (an
+    /// undo arriving over the connection doesn't replace them, and a screen keeps its rows and selection). Anything
+    /// else (a reorder, items swapped) sets the whole list.
+    /// </summary>
+    static void DiffByIndex(object?[] before, object?[] after, Type listType, PathTo path, List<EditOp> ops)
+    {
+        int prefix = 0;
+        while (prefix < before.Length && prefix < after.Length && ReferenceEquals(before[prefix], after[prefix])) prefix++;
+        int suffix = 0;
+        while (suffix < before.Length - prefix && suffix < after.Length - prefix
+               && ReferenceEquals(before[before.Length - 1 - suffix], after[after.Length - 1 - suffix])) suffix++;
+        int removed = before.Length - prefix - suffix, inserted = after.Length - prefix - suffix;
+        if (removed == 0 && after.Skip(prefix).Take(inserted).All(item => item is not null))
+        {
+            for (int i = prefix; i < prefix + inserted; i++) ops.Add(new InsertOp(path.Value, i, after[i]!));
+            return;
+        }
+        if (inserted == 0)
+        {
+            for (int i = 0; i < removed; i++) ops.Add(new RemoveOp(path.At(prefix).Value));   // each one moves the next up
+            return;
+        }
+        var copy = (IList)Activator.CreateInstance(listType.IsInterface ? typeof(List<>).MakeGenericType(ModelPaths.ItemTypeOf(listType)) : listType)!;
+        foreach (var item in after) copy.Add(item);
+        ops.Add(new SetOp(path.Value, copy));
     }
 
     /// <summary>Puts every recorded object and list back as it was (only what changed is touched).</summary>

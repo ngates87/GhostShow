@@ -134,6 +134,49 @@ public class ShowDocumentRecordTests
     }
 
     [Fact]
+    public void Items_without_an_ID_added_or_removed_travel_alone_so_a_copy_keeps_the_ones_that_stay()
+    {
+        var copiedLane = ((LightingClip)_replica.Timelines[0].Tracks[0].Events[0]).Lanes[0];
+        var (copiedFirst, copiedLast) = (copiedLane.Points[0], copiedLane.Points[1]);
+        string Ops(ShowChange change) => string.Join(" ", change.Ops.Select(o => $"{_doc.Encode(o)["op"]} {o.Path[(o.Path.LastIndexOf("lanes/") + 43)..]}"));
+
+        // A handle added between the two: inserted there, and its undo removes it; the copy's handles stay its own.
+        var added = _doc.Record("Add envelope handle", () => _lane.Points.Insert(1, new CurvePoint { Time = S(2), Value = 9 }), _lane)!;
+        Assert.Equal("insert points", Ops(added));
+        AssertReplicaInStep();
+        _doc.Undo(_main.Id);
+        Assert.Equal([copiedFirst, copiedLast], copiedLane.Points);
+        AssertReplicaInStep();
+
+        // A handle moved, its envelope sorted again in the same order (a new list, the same handles): only the move.
+        var moved = _doc.Record("Move envelope handle", () => { _lane.Points[0].Value = 5; _lane.Sort(); }, _lane)!;
+        Assert.Equal("set points/0/value", Ops(moved));
+        _doc.Undo(_main.Id);
+        Assert.Equal([copiedFirst, copiedLast], copiedLane.Points);
+        AssertReplicaInStep();
+
+        // Taken off the end, and put back.
+        var removed = _doc.Record("Delete envelope handle", () => _lane.Points.RemoveAt(1), _lane)!;
+        Assert.Equal("remove points/1", Ops(removed));
+        Assert.Equal([copiedFirst], copiedLane.Points);
+        _doc.Undo(_main.Id);
+        Assert.Same(copiedFirst, copiedLane.Points[0]);
+        AssertReplicaInStep();
+
+        // Reordered: the whole list, as before.
+        var swapped = _doc.Record("Swap", () => _lane.Points.Reverse(), _lane)!;
+        Assert.Equal("set points", Ops(swapped));
+        AssertReplicaInStep();
+
+        // A universe added and undone (the DMX setup screen keeps its rows).
+        var copiedUniverse = _replica.Universes[0];
+        _doc.Record("Add universe", () => _project.Universes.Add(new UniverseConfig { Number = 2, Name = "Universe 2" }), [ShowDocument.Shallow(_project)]);
+        Assert.Equal(2, _replica.Universes.Count);
+        _doc.Undo(Guid.Empty);
+        Assert.Same(copiedUniverse, Assert.Single(_replica.Universes));
+    }
+
+    [Fact]
     public void Shallow_roots_see_their_own_properties_and_lists_and_each_object_is_compared_once()
     {
         var added = new LightingClip { Start = S(30) };
