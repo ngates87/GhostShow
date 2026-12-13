@@ -1,6 +1,7 @@
 using GhostShow.Audio;
 using GhostShow.Core.Engine;
 using GhostShow.Core.Playback;
+using GhostShow.Core.Storage;
 using GhostShow.Core.Timeline;
 using Microsoft.Extensions.Logging;
 
@@ -155,36 +156,55 @@ public class AudioServiceTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_cue_routed_to_a_missing_output_plays_on_the_default_output_and_is_reported()
+    public async Task A_cue_on_an_output_patched_to_a_missing_device_plays_on_the_default_output_and_is_reported()
     {
-        var cue = Cue("silence-3s.wav") with { Device = "Not plugged in" };
+        var lobby = Guid.NewGuid();
+        _audio.UsePatch([new AudioPatch(lobby, "Not plugged in")], 1, [lobby]);
+        var cue = Cue("silence-3s.wav") with { Output = lobby };
 
         _audio.Start(cue, TimeSpan.Zero, 1);
 
         Assert.Equal(AudioInstanceState.Playing, _audio.GetState(cue.EventId));
         await Eventually.True(() => _audio.Status.MissingOutputs.Contains("Not plugged in"), "the output is listed as missing", TimeSpan.FromSeconds(5));
         await Eventually.True(() => _log.Entries.Any(e => e.Level == LogLevel.Error && e.Message.Contains("Not plugged in")), "it's reported", TimeSpan.FromSeconds(5));
-        Assert.False(_audio.PlayTestSound("Not plugged in"));
+        Assert.False(_audio.TestOutput(lobby));   // the tone doesn't fall back: the operator should hear that it isn't there
     }
 
     [Fact]
-    public void Outputs_the_show_no_longer_uses_are_dropped()
+    public void An_output_that_isn_t_patched_plays_on_the_default_output()
     {
-        _audio.UseOutputs(["Graveyard", "Lobby"]);
+        var effects = Guid.NewGuid();
+        _audio.UsePatch([], 1, [effects]);
+        var cue = Cue("silence-3s.wav") with { Output = effects };
+
+        _audio.Start(cue, TimeSpan.Zero, 1);
+
+        Assert.Equal(AudioInstanceState.Playing, _audio.GetState(cue.EventId));
+        Assert.Empty(_audio.Status.Outputs);
+        Assert.True(_audio.TestOutput(effects));
+    }
+
+    [Fact]
+    public void Devices_only_the_show_s_outputs_are_patched_to_are_opened()
+    {
+        Guid graveyard = Guid.NewGuid(), lobby = Guid.NewGuid();
+        AudioPatch[] patch = [new(graveyard, "Graveyard"), new(lobby, "Lobby")];
+        _audio.UsePatch(patch, 1, [graveyard, lobby]);
         Assert.Equal(["Graveyard", "Lobby"], _audio.Status.Outputs.Select(o => o.Name));
 
-        _audio.UseOutputs(["Lobby"]);
+        _audio.UsePatch(patch, 1, [lobby]);   // the graveyard output was taken out of the show
 
         Assert.Equal(["Lobby"], _audio.Status.Outputs.Select(o => o.Name));
     }
 
     [Fact]
-    public void A_track_routed_to_the_default_outputs_own_device_plays_there_directly()
+    public void An_output_patched_to_the_default_outputs_own_device_plays_there_directly()
     {
-        var cue = Cue("silence-3s.wav") with { Device = _audio.Status.DeviceName };
+        var lobby = Guid.NewGuid();
+        var cue = Cue("silence-3s.wav") with { Output = lobby };
 
         _audio.Start(cue, TimeSpan.Zero, 1);
-        _audio.UseOutputs([_audio.Status.DeviceName!]);
+        _audio.UsePatch([new AudioPatch(lobby, _audio.Status.DeviceName)], 1, [lobby]);
 
         Assert.Equal(AudioInstanceState.Playing, _audio.GetState(cue.EventId));
         Assert.Empty(_audio.Status.Outputs);

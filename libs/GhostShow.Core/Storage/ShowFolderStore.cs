@@ -83,6 +83,7 @@ public static class ShowFolderStore
         project.Timelines = await LoadTimelinesAsync(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(showFile))!, TimelinesFolderName),
                                                      project, warnings, oneAtATime, cancellationToken);
         if (result.FileVersion < 7) LegacyRunSettings.Apply(project, oneAtATime);
+        LegacyAudioDevices.Apply(project);   // tracks of shows before version 10 named their device
         return result with { Warnings = warnings };
     }
 

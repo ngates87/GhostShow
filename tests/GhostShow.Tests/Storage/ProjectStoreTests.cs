@@ -166,4 +166,59 @@ public class ProjectStoreTests : IDisposable
     {
         Assert.DoesNotContain("timelines", ProjectStore.ToJson(new Project()), StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+#pragma warning disable CS0618   // the old field, as an older show has it
+    public void Before_version_10_audio_tracks_that_named_their_device_play_on_outputs_named_after_it()
+    {
+        static TimelineTrack Track(string? device) => new() { Kind = TrackKind.Audio, AudioDevice = device };
+        var project = new Project { Timelines = [
+            new ShowTimeline { Name = "A", Tracks = [Track("USB Interface"), Track(null)] },
+            new ShowTimeline { Name = "B", Tracks = [Track("USB Interface"), Track(" ")] }] };
+
+        LegacyAudioDevices.Apply(project);   // as a show folder's timelines are read
+
+        var output = Assert.Single(project.AudioOutputs);   // one per device, however many tracks used it
+        Assert.Equal(("USB Interface", LegacyAudioDevices.IdFor("USB Interface")), (output.Name, output.Id));
+        Assert.True(LegacyAudioDevices.IsDevice(output));
+        var tracks = project.Timelines.SelectMany(t => t.Tracks).ToList();
+        Assert.Equal([output.Id, null, output.Id, null], tracks.Select(t => t.AudioOutput));   // none (or blank): Main
+        Assert.All(tracks, t => Assert.Null(t.AudioDevice));
+        Assert.True(project.Timelines.All(t => t.HasUnsavedChanges), "saved in the new form");
+        Assert.Equal(LegacyAudioDevices.IdFor("USB Interface"), LegacyAudioDevices.IdFor("USB Interface"));   // the same every time
+        Assert.NotEqual(LegacyAudioDevices.IdFor("USB Interface"), LegacyAudioDevices.IdFor("Speakers"));
+    }
+#pragma warning restore CS0618
+
+    [Fact]
+    public void Audio_outputs_are_saved_with_the_show()
+    {
+        var lobby = new AudioOutput { Name = "Lobby" };
+
+        var loaded = ProjectStore.FromJson(ProjectStore.ToJson(new Project { AudioOutputs = [lobby] })).Project!;
+
+        var back = Assert.Single(loaded.AudioOutputs);
+        Assert.Equal((lobby.Id, "Lobby"), (back.Id, back.Name));
+    }
+
+    [Fact]
+    public void An_older_show_s_device_outputs_are_patched_to_those_devices_on_this_computer_once()
+    {
+        var usb = new AudioOutput { Id = LegacyAudioDevices.IdFor("USB Interface"), Name = "USB Interface" };
+        var lobby = new AudioOutput { Name = "Lobby" };
+        var project = new Project { AudioOutputs = [usb, lobby] };
+        var settings = new MachineSettings();
+
+        Assert.True(LegacyAudioDevices.CarryOver(project, settings));   // the show plays as it did
+        Assert.Equal(new AudioPatch(usb.Id, "USB Interface"), settings.Audio.PatchOf(usb.Id));
+        Assert.Null(settings.Audio.PatchOf(lobby.Id));   // one made in this version is patched by hand
+        Assert.False(LegacyAudioDevices.CarryOver(project, settings));
+
+        settings.Audio = settings.Audio.WithPatch(usb.Id, new AudioPatch(usb.Id, "ASIO: Dante Virtual Soundcard 1+2"));
+        Assert.False(LegacyAudioDevices.CarryOver(project, settings));   // repatched here: kept
+        Assert.Equal("ASIO: Dante Virtual Soundcard 1+2", settings.Audio.PatchOf(usb.Id)!.Destination);
+
+        usb.Name = "Stage";   // renamed: the show's own output now, patched by hand like any other
+        Assert.False(LegacyAudioDevices.CarryOver(project, new MachineSettings()));
+    }
 }

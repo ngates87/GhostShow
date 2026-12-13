@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using GhostShow.Audio.Asio;
 using GhostShow.Core.Playback;
+using GhostShow.Core.Storage;
 using GhostShow.Core.Timeline;
 using Microsoft.Extensions.Logging;
 using SoundFlow.Abstracts.Devices;
@@ -19,7 +20,7 @@ public enum AudioDeviceState { Closed, Open, Failed }
 /// <param name="DeviceName">The default output's device in use (or last tried).</param>
 /// <param name="Playing">Instances currently playing or paused, on every device.</param>
 /// <param name="Outputs">The other devices tracks play on, and whether each is open.</param>
-/// <param name="Asio">The ASIO driver in use, if one is chosen.</param>
+/// <param name="Asio">The ASIO driver chosen, if one is.</param>
 public sealed record AudioStatus(AudioDeviceState State, string? DeviceName, int Playing, string? LastError,
                                  IReadOnlyList<RoutedOutputStatus>? Outputs = null, AsioStatus? Asio = null)
 {
@@ -35,15 +36,20 @@ public sealed record RoutedOutputStatus(string Name, bool Open, int Playing);
 /// <summary>The ASIO driver chosen, and how it stands.</summary>
 /// <param name="Description">While it's open: "16 outputs · 48 kHz, 24-bit".</param>
 /// <param name="Error">Why it isn't open (it's retried every few seconds); null while it's opening, or open.</param>
-public sealed record AsioStatus(string Driver, bool Open, string? Description, string? Error);
+public sealed record AsioStatus(string Driver, bool Open, string? Description, string? Error)
+{
+    /// <summary>While it's open: its output channels' names, from channel 1 ("Analog 1", "DVS Transmit 3").</summary>
+    public IReadOnlyList<string> Channels { get; init; } = [];
+}
 
 /// <summary>
 /// Show audio through SoundFlow (MIT; miniaudio underneath: WASAPI, Core Audio, PulseAudio/ALSA). One SoundFlow
 /// player per audio event, mixed by its device's master mixer, so any number can overlap.
 ///
-/// Devices: the default output (this computer's choice, <see cref="OpenAsync"/>) plays every cue without a
-/// <see cref="AudioCue.Device"/>. A cue routed to another device (its track's output, VenueMagic-style) plays there
-/// once that device is open; devices are opened in the background (<see cref="UseOutputs"/>, or on first use), never
+/// Outputs: a cue plays on its track's output (<see cref="AudioCue.Output"/>), which this computer patches to a device
+/// (<see cref="UsePatch"/>), at that output's trim. Main, and any output that isn't patched, play on the default output
+/// (this computer's choice, <see cref="OpenAsync"/>). A cue whose output is patched to another device plays there once
+/// that device is open; devices are opened in the background (<see cref="UseOutputs"/>, or on first use), never
 /// on the playback thread. Until a routed device is open (not plugged in, or still opening) its cues play on the
 /// default output, and the device is retried every 3 s; when it opens or is lost, <see cref="Generation"/> goes up and
 /// the player restarts its sounds where they belong.
@@ -102,6 +108,8 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
     long _asioRetryAt;              // Stopwatch timestamp: not tried again before
     AudioPlaybackDevice? _device;
     string? _requestedDevice;
+    Dictionary<Guid, AudioPatch> _patch = new();   // where each of the show's outputs plays, and its trim (under _lock)
+    double _mainTrim = 1.0;
     double _masterVolume = 1.0;
     volatile int _generation;
     AudioStatus _status = new(AudioDeviceState.Closed, null, 0, null);
@@ -111,6 +119,9 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
     /// <param name="fallback">A routed cue playing on the default output because its device isn't open.</param>
     sealed class Instance(SoundPlayer? player, StreamDataProvider? provider, Stream? stream, AudioPlaybackDevice? device = null, string? fallback = null)
     {
+        /// <summary>The show's output it's on (null: Main), and its own volume before the output's trim.</summary>
+        public Guid? Output;
+        public double Volume = 1;
         public AudioPlaybackDevice? Device { get; } = device;
         public string? FallbackFor { get; } = fallback;
         public SoundPlayer? Player { get; } = player;
@@ -176,7 +187,7 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
                     .Select(r => new RoutedOutputStatus(r.Key, r.Value is not null, r.Value is null ? 0 : playing.Count(i => i.Device == r.Value)))
                     .ToList();
                 var asio = _asioDriver is { } driver
-                    ? new AsioStatus(driver, _asio is not null, _asio?.Description, _asio is null ? _asioError : null)
+                    ? new AsioStatus(driver, _asio is not null, _asio?.Description, _asio is null ? _asioError : null) { Channels = _asio?.ChannelNames ?? [] }
                     : null;
                 return _status with { Playing = playing.Count, Outputs = outputs, Asio = asio };
             }
@@ -186,7 +197,7 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
     /// <summary>Raised (on any thread) when the device opens, fails or recovers.</summary>
     public event Action? StatusChanged;
 
-    /// <summary>Raised (on a worker thread) when the outputs there are change: an ASIO driver opened, closed or was lost.</summary>
+    /// <summary>Raised (on a worker thread) when an ASIO driver opened, closed or was lost: look at the sound cards again too.</summary>
     public event Action? DevicesChanged;
 
     /// <summary>Raised (on a worker thread) when a file's length has been measured, so timelines can be recompiled.</summary>
@@ -207,15 +218,52 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
         }
     }
 
-    /// <summary>Output device names; the default device first, then the ASIO driver's outputs if one is open. Runs off the calling thread.</summary>
+    /// <summary>
+    /// The sound cards, by name, the default first. Runs off the calling thread. (The ASIO driver's channels are in
+    /// <see cref="Status"/>: an output is patched to any left and right channel of it, <see cref="AsioDestination"/>.)
+    /// </summary>
     public Task<IReadOnlyList<string>> ListDevicesAsync() => Task.Run(() =>
     {
         lock (_lock)
         {
             _engine.UpdateAudioDevicesInfo();
-            return (IReadOnlyList<string>)[.. _engine.PlaybackDevices.OrderByDescending(d => d.IsDefault).Select(d => d.Name), .. _asio?.OutputNames ?? []];
+            return (IReadOnlyList<string>)[.. _engine.PlaybackDevices.OrderByDescending(d => d.IsDefault).Select(d => d.Name)];
         }
     });
+
+    /// <summary>
+    /// Where each of the show's outputs plays and at what trim (outputs without a patch play on the default output at
+    /// full level), Main's trim, and which outputs the show uses: their devices are opened (in the background) and devices
+    /// no longer used closed. A sound whose output now plays somewhere else is moved there (<see cref="Generation"/> goes
+    /// up, so the player restarts its sounds where they should be); a trim applies to playing sounds at once. Cheap to
+    /// call often (e.g. once a second).
+    /// </summary>
+    public void UsePatch(IEnumerable<AudioPatch> patches, double mainTrim, IEnumerable<Guid> used)
+    {
+        List<string> destinations;
+        lock (_lock)
+        {
+            if (_disposed) return;
+            var patch = new Dictionary<Guid, AudioPatch>();
+            foreach (var p in patches) patch[p.Output] = p with { Trim = Math.Clamp(p.Trim, 0, 1) };
+            bool moved = _instances.Values.Any(i => i.Output is { } output
+                && _patch.GetValueOrDefault(output)?.Destination != patch.GetValueOrDefault(output)?.Destination);
+            _patch = patch;
+            _mainTrim = Math.Clamp(mainTrim, 0, 1);
+            if (moved) _generation++;
+            foreach (var (id, instance) in _instances)   // the test tone keeps the level it started at (it's half a second)
+                if (id != TestSoundId && instance.Player is { } player) player.Volume = (float)(instance.Volume * TrimOf(instance.Output));
+            destinations = [.. used.Select(id => DestinationOf(id)).OfType<string>()];
+        }
+        UseOutputs(destinations);
+    }
+
+    /// <summary>Under _lock: the device an output plays on, by name; null for the default output (Main, or not patched).</summary>
+    string? DestinationOf(Guid? output) =>
+        output is { } id && _patch.GetValueOrDefault(id)?.Destination is { } destination && !string.IsNullOrWhiteSpace(destination) ? destination : null;
+
+    /// <summary>Under _lock: an output's level (Main's for Main; full for one with no patch).</summary>
+    double TrimOf(Guid? output) => output is { } id ? _patch.GetValueOrDefault(id)?.Trim ?? 1.0 : _mainTrim;
 
     /// <summary>The ASIO drivers installed on this computer, by name (from the registry: none of them is opened).</summary>
     public IReadOnlyList<string> InstalledAsioDrivers()
@@ -435,7 +483,7 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
         lock (_lock)
         {
             Remove(cue.EventId);
-            var (device, fallback) = DeviceFor(cue.Device);
+            var (device, fallback) = DeviceFor(DestinationOf(cue.Output));
             if (device is null)
             {
                 _instances[cue.EventId] = new Instance(null, null, null);
@@ -448,7 +496,7 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
             // thread, which must never wait (every timeline and the lights would stall). Meanwhile the sound counts as
             // playing, and starts where it should be by then.
             var pending = new PendingStart(cue, fileOffset, volume);
-            var placeholder = new Instance(null, null, null, device, fallback) { Pending = pending };
+            var placeholder = new Instance(null, null, null, device, fallback) { Pending = pending, Output = cue.Output, Volume = volume };
             _instances[cue.EventId] = placeholder;
             _loading.AddOrUpdate(cue.Path, 1, (_, n) => n + 1);
             Task.Run(() => Open(cue.EventId, placeholder, pending, device, fallback));
@@ -476,8 +524,10 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
                     stream.Dispose();
                     return;   // stopped, restarted or dropped while opening
                 }
-                var instance = Play(device, stream, provider, pending.Volume, cue.Loop ? TimeSpan.FromTicks(cue.Offset) : null,
+                var instance = Play(device, stream, provider, pending.Volume * TrimOf(cue.Output), cue.Loop ? TimeSpan.FromTicks(cue.Offset) : null,
                                     pending.OffsetNow, fallback, cue.Side);
+                instance.Output = cue.Output;
+                instance.Volume = pending.Volume;
                 if (pending.Paused) instance.Player?.Pause();
                 _instances[eventId] = instance;
             }
@@ -619,15 +669,27 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
     /// </summary>
     public bool PlayTestSound(string? deviceName = null, AudioSide side = AudioSide.Stereo)
     {
-        lock (_lock)
-        {
-            Remove(TestSoundId);
-            var device = deviceName is null || IsDefaultOutput(deviceName) ? _device
-                       : _routed.GetValueOrDefault(deviceName);
-            if (device is null) return false;
-            _instances[TestSoundId] = Play(device, TestTone(), 0.5, loopFrom: null, TimeSpan.Zero, fallback: null, side);
-            return true;
-        }
+        lock (_lock) return PlayTestTone(deviceName, side, 1.0);
+    }
+
+    /// <summary>
+    /// The test tone on one of the show's outputs (null: Main), where it's patched and at its trim. Returns false if its
+    /// device isn't open (it would play on the default output meanwhile; the tone doesn't, so the operator knows).
+    /// </summary>
+    public bool TestOutput(Guid? output, AudioSide side = AudioSide.Stereo)
+    {
+        lock (_lock) return PlayTestTone(DestinationOf(output), side, TrimOf(output));
+    }
+
+    /// <summary>Under _lock.</summary>
+    bool PlayTestTone(string? deviceName, AudioSide side, double trim)
+    {
+        Remove(TestSoundId);
+        var device = deviceName is null || IsDefaultOutput(deviceName) ? _device
+                   : _routed.GetValueOrDefault(deviceName);
+        if (device is null) return false;
+        _instances[TestSoundId] = Play(device, TestTone(), 0.5 * trim, loopFrom: null, TimeSpan.Zero, fallback: null, side);
+        return true;
     }
 
     static readonly Guid TestSoundId = new("7e57501d-0000-4000-8000-000000000001");
@@ -732,8 +794,10 @@ public sealed class AudioService : IAudioOutput, IAudioFiles, IDisposable
         lock (_lock)
         {
             if (!_instances.TryGetValue(eventId, out var i)) return;
-            if (i.Pending is { } pending) pending.Volume = Math.Clamp(volume, 0, 1);
-            if (i.Player is not null) i.Player.Volume = (float)Math.Clamp(volume, 0, 1);
+            volume = Math.Clamp(volume, 0, 1);
+            i.Volume = volume;
+            if (i.Pending is { } pending) pending.Volume = volume;
+            if (i.Player is not null) i.Player.Volume = (float)(volume * TrimOf(i.Output));
         }
     }
 

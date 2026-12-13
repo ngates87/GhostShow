@@ -278,19 +278,22 @@ public class PlaybackManagerTests : IDisposable
         Assert.Equal(80, Output(2));
     }
 
-    static TimelineTrack Sound(string name, string? device, AudioSide side) =>
-        new() { Kind = TrackKind.Audio, AudioDevice = device, AudioSide = side, Events = [new AudioEvent { Name = name, File = "scream.wav", Length = S(30) }] };
+    static readonly Guid Lobby = Guid.Parse("10bb1000-0000-4000-8000-000000000001");
+
+    /// <param name="output">One of the show's audio outputs; null: Main.</param>
+    static TimelineTrack Sound(string name, Guid? output, AudioSide side) =>
+        new() { Kind = TrackKind.Audio, AudioOutput = output, AudioSide = side, Events = [new AudioEvent { Name = name, File = "scream.wav", Length = S(30) }] };
 
     [Theory]
-    [InlineData(null, AudioSide.Left, AudioSide.Left, true)]
-    [InlineData(null, AudioSide.Left, AudioSide.Stereo, true)]
-    [InlineData(null, AudioSide.Left, AudioSide.Right, false)]
-    [InlineData("Other card", AudioSide.Left, AudioSide.Left, false)]
-    public void A_scare_only_turns_down_sound_on_its_own_speakers(string? scareDevice, AudioSide ambientSide, AudioSide scareSide, bool turnedDown)
+    [InlineData(false, AudioSide.Left, AudioSide.Left, true)]
+    [InlineData(false, AudioSide.Left, AudioSide.Stereo, true)]
+    [InlineData(false, AudioSide.Left, AudioSide.Right, false)]
+    [InlineData(true, AudioSide.Left, AudioSide.Left, false)]
+    public void A_scare_only_turns_down_sound_on_its_own_speakers(bool scareInTheLobby, AudioSide ambientSide, AudioSide scareSide, bool turnedDown)
     {
         var ambient = Show("Ambient", loop: true, length: 30, tracks: Sound("wind", null, ambientSide));
         Load(Ambient, ambient);
-        Load(Scare, Show("Scare", new TimelinePlayback(Priority: 10, DuckOthers: 0.25), length: 30, tracks: Sound("scream", scareDevice, scareSide)));
+        Load(Scare, Show("Scare", new TimelinePlayback(Priority: 10, DuckOthers: 0.25), length: 30, tracks: Sound("scream", scareInTheLobby ? Lobby : null, scareSide)));
         _manager.Play(Ambient);
         _manager.Play(Scare);
         After(0.1);

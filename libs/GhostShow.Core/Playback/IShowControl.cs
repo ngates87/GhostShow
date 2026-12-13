@@ -61,6 +61,6 @@ public interface IShowControl
     /// <summary>Renames the open show and its folder.</summary>
     Task<string?> RenameShowAsync(string name);
 
-    /// <summary>Plays a short test tone on an audio output (null: the default), to check which speakers it is.</summary>
-    string? TestSound(string? device, AudioSide side);
+    /// <summary>Plays a short test tone on one of the show's audio outputs (null: Main), to check which speakers it is.</summary>
+    string? TestSound(Guid? output, AudioSide side);
 }

@@ -14,7 +14,7 @@ namespace GhostShow.Web;
 public sealed partial class RemoteServer
 {
     static readonly HashSet<string> TriggerActions = ["armTriggers", "triggerOn", "resetTrigger", "learning", "watchInputs", "refreshPorts", "pickPort", "enableInput",
-                                                         "watchAudio", "chooseAudioDevice", "chooseAsio", "setVolume", "watchDiagnostics"];
+                                                         "watchAudio", "patchOutput", "setTrim", "chooseAsio", "setVolume", "watchDiagnostics"];
 
     /// <summary>The trigger states last sent (null: send them again, as after a hello).</summary>
     volatile string? _triggersSent;
@@ -25,6 +25,7 @@ public sealed partial class RemoteServer
         var triggers = _host.Triggers;
         Guid Owner() => Guid.Parse(message["owner"]?.GetValue<string>() ?? throw new FormatException("No owner."));
         Guid Device() => Guid.Parse(message["device"]?.GetValue<string>() ?? throw new FormatException("No device."));
+        Guid Output() => message["output"]?.GetValue<string>() is { } output ? Guid.Parse(output) : Guid.Empty;   // none: Main
         int Index() => message["index"]?.GetValue<int>() ?? throw new FormatException("No index.");
         bool On() => message["on"]?.GetValue<bool>() ?? throw new FormatException("No on.");
         string? error = action switch
@@ -39,7 +40,8 @@ public sealed partial class RemoteServer
             "enableInput" => _host.Inputs.SetEnabled(Device(), On()),
             "watchAudio" => WatchAudio(connection, On()),
             "watchDiagnostics" => WatchDiagnostics(connection, On()),
-            "chooseAudioDevice" => ChooseAudioDevice(message["device"]?.GetValue<string>()),
+            "patchOutput" => PatchOutput(Output(), message["destination"]?.GetValue<string>()),
+            "setTrim" => SetTrim(Output(), message["trim"]?.GetValue<double>() ?? throw new FormatException("No trim.")),
             "chooseAsio" => ChooseAsio(message["driver"]?.GetValue<string>()),
             "setVolume" => SetVolume(message["volume"]?.GetValue<double>() ?? throw new FormatException("No volume.")),
             _ => $"Unknown command {action}.",
@@ -133,10 +135,16 @@ public sealed partial class RemoteServer
     }
 
     /// <summary>Not waited for: opening a device takes a moment, and Blackout mustn't wait behind it (the state says how it went).</summary>
-    string? ChooseAudioDevice(string? device)
+    string? PatchOutput(Guid output, string? destination)
     {
-        var choosing = _host.Audio.ChooseDeviceAsync(device);
-        return choosing.IsCompleted ? choosing.Result : null;
+        var patching = _host.Audio.PatchAsync(output, destination);
+        return patching.IsCompleted ? patching.Result : null;
+    }
+
+    string? SetTrim(Guid output, double trim)
+    {
+        _host.Audio.SetTrim(output, trim);
+        return null;
     }
 
     /// <summary>Not waited for either: a driver can take seconds to open (the state says how it went).</summary>

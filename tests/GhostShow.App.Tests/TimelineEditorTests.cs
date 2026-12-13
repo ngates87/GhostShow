@@ -4,6 +4,7 @@ using GhostShow.Core.Diagnostics;
 using GhostShow.Core.Editing;
 using GhostShow.Core.Engine;
 using GhostShow.Core.Fixtures;
+using GhostShow.Core.Model;
 using GhostShow.Core.Playback;
 using GhostShow.Core.Storage;
 using GhostShow.Core.Timeline;
@@ -424,33 +425,46 @@ public class TimelineEditorTests : IDisposable
     }
 
     [Fact]
-    public void An_audio_tracks_output_is_picked_from_its_dropdown_and_undoable()
+    public void An_audio_tracks_output_is_picked_from_the_show_s_outputs_and_undoable()
     {
         var row = _rig.Track(TrackKind.Audio);
-        Assert.Equal([new AudioDeviceChoice("Default output", null)], row.Outputs);   // no device list (tests): just the default
-        Assert.Null(row.SelectedOutput!.Name);
+        Assert.Equal([new AudioOutputChoice("Main", null)], row.Outputs);   // a show with no outputs of its own
+        Assert.Null(row.SelectedOutput!.Output);
 
-        _rig.Editor.SetTrackAudioDevice(row.Track, "USB Audio CODEC");
+        var lobby = new AudioOutput { Name = "Lobby" };
+        _rig.Session.Document.Record("Add output", () => _rig.Session.Project.AudioOutputs.Add(lobby), [ShowDocument.Shallow(_rig.Session.Project)]);
+        Assert.Equal(["Main", "Lobby"], row.Outputs.Select(o => o.Label));   // added on the Audio screen: the dropdown follows
 
-        Assert.Equal("USB Audio CODEC", row.Track.AudioDevice);
-        // Not on this computer: it stays chosen, marked as not connected.
-        Assert.Equal("USB Audio CODEC (not connected)", row.SelectedOutput!.Label);
+        row.SelectedOutput = row.Outputs[1];
+
+        Assert.Equal(lobby.Id, row.Track.AudioOutput);
+        Assert.Equal("Lobby", row.SelectedOutput!.Label);
         Assert.Equal("Undo Change track output", Editor.UndoLabel);
-
         Editor.UndoCommand.Execute(null);
-        Assert.Null(row.Track.AudioDevice);
-        Assert.Equal("Default output", row.SelectedOutput!.Label);
+        Assert.Null(row.Track.AudioOutput);
+        Assert.Equal("Main", row.SelectedOutput!.Label);
+
+        row.SelectedOutput = row.Outputs[1];
+        _rig.Session.Document.Record("Rename output", () => lobby.Name = "Foyer", [ShowDocument.Shallow(lobby)], (lobby.Id, "name"));
+        Assert.Equal("Foyer", row.SelectedOutput!.Label);   // the same output, renamed: every track on it follows
+
+        _rig.Session.Document.Record("Remove output", () => _rig.Session.Project.AudioOutputs.Remove(lobby), [ShowDocument.Shallow(_rig.Session.Project)]);
+        Assert.Equal(lobby.Id, row.Track.AudioOutput);   // kept, playing on Main meanwhile
+        Assert.Equal("(removed: plays on Main)", row.SelectedOutput!.Label);
+        _rig.Session.Document.UndoLatest(null);
+        Assert.Equal("Foyer", row.SelectedOutput!.Label);
     }
 
     [Fact]
     public void Clearing_the_output_list_under_the_dropdown_doesnt_change_the_track()
     {
         var row = _rig.Track(TrackKind.Audio);
-        row.Track.AudioDevice = "Lobby";
+        var lobby = Guid.NewGuid();
+        row.Track.AudioOutput = lobby;
 
         row.SelectedOutput = null;
 
-        Assert.Equal("Lobby", row.Track.AudioDevice);
+        Assert.Equal(lobby, row.Track.AudioOutput);
     }
 
     [Fact]

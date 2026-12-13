@@ -63,7 +63,7 @@ public sealed class ShowTimeline
         Name = name, Folder = Folder, Length = Length, Loop = Loop, Playback = Playback,
         Tracks = Tracks.Select(t => new TimelineTrack
         {
-            Name = t.Name, Kind = t.Kind, Enabled = t.Enabled, Color = t.Color, DrawLevelsBetweenClips = t.DrawLevelsBetweenClips, MoveInBlack = t.MoveInBlack, Volume = t.Volume, AudioDevice = t.AudioDevice, AudioSide = t.AudioSide,
+            Name = t.Name, Kind = t.Kind, Enabled = t.Enabled, Color = t.Color, DrawLevelsBetweenClips = t.DrawLevelsBetweenClips, MoveInBlack = t.MoveInBlack, Volume = t.Volume, AudioOutput = t.AudioOutput, AudioSide = t.AudioSide,
             Events = t.Events.Select(e => e.Clone()).ToList(),
             Channels = t.Channels.Select(c => c.Clone()).ToList(),
         }).ToList(),
@@ -187,10 +187,17 @@ public sealed class TimelineTrack
     public double Volume { get; set; } = 1.0;
 
     /// <summary>
-    /// Audio tracks: the output device its clips play on, by name (as the Audio screen lists it); null for this
-    /// computer's default output. Like VenueMagic, it's chosen per track and saved in the show. A device this computer
-    /// doesn't have plays on the default output instead, with a warning, until it's plugged in.
+    /// Audio tracks: the show's output its clips play on (<see cref="Model.Project.AudioOutputs"/>); null for Main. Each
+    /// computer patches outputs to its hardware. One that's been removed from the show plays on Main.
     /// </summary>
+    public Guid? AudioOutput { get; set; }
+
+    /// <summary>
+    /// Before show version 10: the device the track played on, by name. Only read, to make it one of the show's outputs
+    /// (<see cref="Storage.LegacyAudioDevices"/>); never written.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    [Obsolete("Only an older show's, read and converted by LegacyAudioDevices: a track plays on AudioOutput.")]
     public string? AudioDevice { get; set; }
 
     /// <summary>Audio tracks: which side of the device it plays on. Left and right often feed different rooms.</summary>

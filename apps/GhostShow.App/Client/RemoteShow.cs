@@ -23,9 +23,9 @@ sealed class RemoteShow
         Session = new ShowSession(new ShowEngine(), new FixtureProfileLibrary(builtIn), NullLogger<ShowSession>.Instance);
         Link = new RemoteLink(endpoint);
         Playback = new RemotePlayback(Link);
-        AudioDevices = new AudioDeviceList((device, side) =>   // the tone plays on the show computer
+        AudioDevices = new AudioDeviceList((output, side) =>   // the tone plays on the show computer
         {
-            Link.Send("testSound", ("device", device), ("side", side.ToString()));
+            Link.Send("testSound", ("output", output?.ToString()), ("side", side.ToString()));
             return true;
         });
         Edits = new RemoteEdits(Session.Document, Link);

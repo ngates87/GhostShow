@@ -238,7 +238,7 @@ and "Play one at a time" when opened, so they play as they did.) The rest say ho
 | Setting | Effect |
 |---|---|
 | Priority | On a channel two timelines set, the higher priority wins; on equal priority, the one started most recently. 0 for ordinary timelines; e.g. 10 for scares, 100 for an emergency look. A timeline overrides lower ones only on the channels it uses |
-| What it overrides | For lower-priority timelines using the same outputs (a DMX channel, or the same audio device and side; stereo uses both sides). **Pause:** they stop, and resume where they were when this ends, including their sound. **Suppress:** they keep advancing underneath, this takes their shared lights, and their sounds on the same speakers are turned down to a set volume. A scare with no sound leaves their sound alone. **Run alongside:** the same, with their sound untouched |
+| What it overrides | For lower-priority timelines using the same outputs (a DMX channel, or the same audio output and side; stereo uses both sides). **Pause:** they stop, and resume where they were when this ends, including their sound. **Suppress:** they keep advancing underneath, this takes their shared lights, and their sounds on the same speakers are turned down to a set volume. A scare with no sound leaves their sound alone. **Run alongside:** the same, with their sound untouched |
 | Release fade | When it stops (or releases at its end), its channels fade from where it left them to whatever is underneath: a lower timeline, or the manual level. 0 snaps back |
 | At the end: Holds / Releases | Either way a non-looping timeline stops at its end and leaves the Playing list. Holds (as VenueMagic's "lamps remain at last level when playback ends"): its channels stay at their last level, under any playing timeline, until another timeline that uses them stops, or **Stop all** or the Playing list's **Held lights** row releases them. Releases: it lets go at its end, so what's underneath comes back by itself (what an override usually wants) |
 
@@ -264,14 +264,19 @@ MP3 (FLAC also decodes). Files are streamed rather than loaded whole, and conver
 channel count while decoding, so any rate and mono or stereo plays at the right speed. Any number of sounds can
 overlap; they are mixed in software.
 
-- **Device and master volume** are per computer (Audio screen, saved in machine settings), like DMX hardware.
+- **Outputs and the patch:** the show lists its audio outputs (Main, always there, and any added on the Audio screen:
+  Lobby, Effects…), and each audio track picks one. Where each plays is per computer (Audio screen, saved in machine
+  settings, like DMX hardware): a sound card, or channels of the ASIO driver, with a trim. An output that isn't
+  patched, or whose device isn't connected, plays on Main (a warning if a track uses it). Repatching an output moves
+  every track on it, restarting what's playing there. Master volume is per computer too. Older shows' tracks named a
+  device: each name became an output, patched to that device on a computer that has no patch for it yet.
 - **Device lost** (USB interface unplugged): reported, retried every 3 s; when it's back, whatever should be playing
   restarts at the right place.
 - **ASIO** (Windows): pro interfaces that only show up through their ASIO driver. One driver at a time is picked on the
-  Audio screen (saved in machine settings); its channels become outputs in pairs, "ASIO: driver 1+2", "3+4"…, for the
-  default output or any track, and a track's Side picks one channel of a pair. Each pair is a SoundFlow device of its
-  own (`Asio/AsioChannelDevice`) whose mixer the driver's audio thread pulls every period, at the interface's own
-  sample rate. The driver runs on a COM thread of its own (`Asio/StaWorker`). If it stops asking for buffers for 2 s, or
+  Audio screen (saved in machine settings); an output, Main included, is patched to any two of its channels as left
+  and right ("ASIO: driver 5+6", "6+2"), or to one, mono ("ASIO: driver 5"). Each patched set of channels is a
+  SoundFlow device of its own (`Asio/AsioChannelDevice`) whose mixer the driver's audio thread pulls every period, at
+  the interface's own sample rate. The driver runs on a COM thread of its own (`Asio/StaWorker`). If it stops asking for buffers for 2 s, or
   asks to be reset, it counts as lost: its sounds move to the default output and it's opened again every 10 s.
 - **File lengths** are measured by decoding (MP3 headers only give estimates), in the background, the first time a
   file is used; until then an audio event without a Length is treated as open-ended.
@@ -438,6 +443,7 @@ events). Either way, saving writes a show folder.
 - A channel's starting level is fixed or its first clip's; VenueMagic's "current level when the timeline starts" isn't
   there yet (see docs/plan-timeline-venuemagic.md).
 - An event can't be dragged to another track (cut and paste instead).
-- Audio is routed per track (each audio track picks an output device, as in VenueMagic), not per clip. A multichannel
-  interface's channels can be picked only through ASIO (in pairs, or one channel with the track's Side); through
-  WASAPI a track gets the whole device.
+- Audio is routed per track (each audio track picks one of the show's outputs, as in VenueMagic), not per clip. A
+  multichannel interface's channels can be picked only through ASIO (any left and right, or one); through WASAPI an
+  output gets the whole device. An output goes to one place: two outputs may share a destination, but one can't feed
+  two devices (they'd drift apart).

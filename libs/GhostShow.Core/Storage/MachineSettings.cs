@@ -108,10 +108,30 @@ public sealed record UsbDmxProDeviceConfig(string Port, string? SerialNumber) : 
 /// <param name="Address">Node IP for unicast; null broadcasts.</param>
 public sealed record ArtNetDeviceConfig(string? Address, int ArtNetUniverse) : OutputDeviceConfig;
 
-/// <param name="DeviceName">The output device to use; null for the system default.</param>
+/// <param name="DeviceName">Where Main plays (see <see cref="AudioPatch.Destination"/>); null for the system default.</param>
 /// <param name="MasterVolume">0-1, applied on top of every audio event's own volume.</param>
-/// <param name="AsioDriver">The ASIO driver whose outputs the show can use (one at a time); null for none.</param>
-public sealed record AudioSettings(string? DeviceName = null, double MasterVolume = 1.0, string? AsioDriver = null);
+/// <param name="AsioDriver">The ASIO driver whose channels the outputs can use (one at a time); null for none.</param>
+public sealed record AudioSettings(string? DeviceName = null, double MasterVolume = 1.0, string? AsioDriver = null)
+{
+    /// <summary>Main's level, 0-1 (its trim; see <see cref="AudioPatch.Trim"/>).</summary>
+    public double MainTrim { get; init; } = 1.0;
+
+    /// <summary>Where each of the show's other outputs plays on this computer, by output; one without plays on Main.</summary>
+    public IReadOnlyList<AudioPatch> Patches { get; init; } = [];
+
+    public AudioPatch? PatchOf(Guid output) => Patches.FirstOrDefault(p => p.Output == output);
+
+    /// <summary>These settings with one output's patch replaced (null: taken out, so it plays on Main).</summary>
+    public AudioSettings WithPatch(Guid output, AudioPatch? patch) =>
+        this with { Patches = [.. Patches.Where(p => p.Output != output), .. patch is null ? [] : new[] { patch }] };
+}
+
+/// <summary>Where one of the show's outputs plays on this computer (<see cref="Model.AudioOutput"/>).</summary>
+/// <param name="Output">The show's output, by ID.</param>
+/// <param name="Destination">A sound card, by name (the whole device), or channels of the ASIO driver: "ASIO: driver 5+6",
+/// "ASIO: driver 5+9" (left, then right) or "ASIO: driver 5" (one channel); null: not patched, so it plays on Main.</param>
+/// <param name="Trim">Its level, 0-1, to balance outputs against each other without touching tracks.</param>
+public sealed record AudioPatch(Guid Output, string? Destination, double Trim = 1.0);
 
 /// <summary>The one serial port a computer listened on before shows listed their inputs (read only to carry it over).</summary>
 public sealed record SerialInputSettings(string? Port = null, int BaudRate = 9600, bool Enabled = true);

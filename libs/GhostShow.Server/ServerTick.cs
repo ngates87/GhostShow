@@ -41,9 +41,8 @@ public sealed class ServerTick(ShowServices services, ShowTriggers triggers, Sho
         inputs.Tick();
         if (diagnostics.IsWatched) diagnostics.Refresh();
         if (audio.IsWatched) audio.Refresh();
-        services.Audio.UseOutputs(services.Session.Project.Timelines.SelectMany(t => t.Tracks)
-            .Where(t => t.Kind == TrackKind.Audio && !string.IsNullOrWhiteSpace(t.AudioDevice)).Select(t => t.AudioDevice!));   // cheap when nothing changed
-        _warnings = [.. ShowWarnings.Collect(services, inputs)];
+        audio.ApplyPatch();   // cheap when nothing changed
+        _warnings = [.. ShowWarnings.Collect(services, inputs, audio)];
     }
 
     /// <summary>Ticks by itself, for a host with no refresh timer. A tick that falls due while the last is still waiting is skipped.</summary>

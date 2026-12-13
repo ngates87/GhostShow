@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GhostShow.Core.Editing;
+using GhostShow.Core.Model;
 using GhostShow.Core.Engine;
 using GhostShow.Core.Timeline;
 
@@ -174,17 +175,17 @@ public sealed partial class TrackRowViewModel : ObservableObject
 
     public string VolumeLabel => $"{VolumePercent:0}%";
 
-    /// <summary>Audio: the devices its output can be (the properties panel's dropdown).</summary>
-    public ObservableCollection<AudioDeviceChoice> Outputs { get; } = new();
+    /// <summary>Audio: the show's outputs it can play on (the properties panel's dropdown): Main, then the show's.</summary>
+    public ObservableCollection<AudioOutputChoice> Outputs { get; } = new();
 
-    /// <summary>Audio: the device its clips play on; "Default output" is this computer's (the Audio screen's).</summary>
-    public AudioDeviceChoice? SelectedOutput
+    /// <summary>Audio: the show's output its clips play on; each computer patches outputs to its hardware (Audio screen).</summary>
+    public AudioOutputChoice? SelectedOutput
     {
-        get => Outputs.FirstOrDefault(o => o.Name == Track.AudioDevice);
+        get => Outputs.FirstOrDefault(o => o.Output == Track.AudioOutput);
         set
         {
             // Null when the list is rebuilt under the dropdown: not a choice.
-            if (value is not null) editor.SetTrackAudioDevice(Track, value.Name);
+            if (value is not null) editor.SetTrackAudioOutput(Track, value.Output);
         }
     }
 
@@ -197,10 +198,10 @@ public sealed partial class TrackRowViewModel : ObservableObject
         set => editor.SetTrackAudioSide(Track, value);
     }
 
-    public string OutputTip => $"Output: {Track.AudioDevice ?? "this computer's default output (see Audio)"}";
+    public string OutputTip => $"Output: {SelectedOutput?.Label ?? AudioOutput.MainName} (where it plays on each computer is set on the Audio screen)";
 
-    /// <summary>Lists the devices again, e.g. when the dropdown opens (a USB interface may have been plugged in).</summary>
-    public void RefreshDeviceList() => _ = _editor.AudioDevices?.RefreshAsync();
+    /// <summary>Lists the outputs again when the dropdown opens (one may have been added on the Audio screen meanwhile).</summary>
+    public void RefreshDeviceList() => RefreshOutputs();
 
     [RelayCommand]
     void TestOutput() => _editor.TestTrackOutput(this);
@@ -208,7 +209,7 @@ public sealed partial class TrackRowViewModel : ObservableObject
     internal void RefreshOutputs()
     {
         if (!IsAudio) return;
-        var choices = AudioDeviceList.TrackChoices(_editor.AudioDevices?.Names ?? [], Track.AudioDevice);
+        var choices = AudioOutputChoice.For(_editor.ShowAudioOutputs, Track.AudioOutput);
         if (!choices.SequenceEqual(Outputs))
         {
             Outputs.Clear();
@@ -305,10 +306,6 @@ public sealed partial class TimelineEditorViewModel : ObservableObject
             OnPropertyChanged(nameof(EndsWithLastClip));
         };
         AudioDevices = audioDevices;
-        if (audioDevices is not null) audioDevices.Changed += () =>
-        {
-            foreach (var row in Tracks) row.RefreshOutputs();
-        };
         _playback = playback;
         _pickAudioFile = pickAudioFile;
         _markDirty = markDirty;
@@ -355,6 +352,9 @@ public sealed partial class TimelineEditorViewModel : ObservableObject
 
     /// <summary>This computer's audio devices, for audio tracks' outputs; null without audio (tests).</summary>
     public AudioDeviceList? AudioDevices { get; }
+
+    /// <summary>The show's audio outputs (besides Main), for the tracks' Output dropdowns.</summary>
+    internal IReadOnlyList<AudioOutput> ShowAudioOutputs => _session.Project.AudioOutputs;
 
     /// <summary>Raised with a short message for the status bar (e.g. a test tone on a track's output).</summary>
     public event Action<string>? Notice;
@@ -1114,13 +1114,13 @@ public sealed partial class TimelineEditorViewModel : ObservableObject
     }
 
     /// <summary>
-    /// An audio track's output device (null: this computer's default output). Saved in the show, like VenueMagic's
-    /// per-track device; a device another computer doesn't have plays on its default output until it's plugged in.
+    /// An audio track's output: one of the show's (null: Main), as VenueMagic's tracks pick a named audio output. Saved
+    /// in the show; where the output plays is each computer's patch (Audio screen).
     /// </summary>
-    public void SetTrackAudioDevice(TimelineTrack track, string? device)
+    public void SetTrackAudioOutput(TimelineTrack track, Guid? output)
     {
-        if (track.AudioDevice == device) return;
-        Edit("Change track output", () => track.AudioDevice = device, roots: Only(track));
+        if (track.AudioOutput == output) return;
+        Edit("Change track output", () => track.AudioOutput = output, roots: Only(track));
     }
 
     public void SetTrackAudioSide(TimelineTrack track, AudioSide side)
@@ -1132,8 +1132,8 @@ public sealed partial class TimelineEditorViewModel : ObservableObject
     /// <summary>A short tone on the track's output, to check which speakers it is.</summary>
     public void TestTrackOutput(TrackRowViewModel row)
     {
-        string name = row.Track.AudioDevice ?? "the default output";
-        bool played = AudioDevices?.PlayTestSound(row.Track.AudioDevice, row.Track.AudioSide) ?? false;
+        string name = row.SelectedOutput?.Label ?? AudioOutput.MainName;
+        bool played = AudioDevices?.PlayTestSound(row.Track.AudioOutput, row.Track.AudioSide) ?? false;
         Notice?.Invoke(played ? $"Playing a test tone on {name}." : $"Couldn't play on {name}: it isn't connected (or is still opening).");
     }
 
@@ -1165,6 +1165,7 @@ public sealed partial class TimelineEditorViewModel : ObservableObject
         foreach (var gone in Tabs.Select(t => t.Timeline).Where(t => !_session.Project.Timelines.Contains(t)).ToList()) OnTimelineRemoved(gone);
         foreach (var tab in Tabs) tab.Refresh();
         foreach (var timeline in _session.Project.Timelines.Where(t => change.Timelines.Contains(t.Id))) Tree.NodeOf(timeline)?.Refresh();
+        if (change.Touches("audioOutputs")) foreach (var row in Tracks) row.RefreshOutputs();   // added, renamed or removed on the Audio screen
         if (SelectedTimeline is { } open && change.Timelines.Contains(open.Id)) OnEdited();
     }
 

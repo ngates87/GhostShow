@@ -124,6 +124,7 @@ public sealed class ShowServer
         Playback.Reset();   // the old show's timelines stop at once
         Triggers.Reload();   // every trigger ready, and armed
         Inputs.Reload();   // the new show's input devices, on this computer's ports
+        Audio.Reload();   // the new show's audio outputs, patched as this computer has them
         await ScreensFollowShow();
         Remote.ShowReplaced();
         await Outputs.ApplyAsync();

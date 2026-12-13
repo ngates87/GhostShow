@@ -29,7 +29,7 @@ sealed class BrowserShellViewModel : ShellViewModel
         _link = link;
         _fileMenu = fileMenu;
         Inputs = new InputsViewModel(session, inputSetup, Buttons);
-        AudioPage = new AudioViewModel(audioSetup, AudioDevices);
+        AudioPage = new AudioViewModel(session, audioSetup, AudioDevices);
         DiagnosticsPage = new DiagnosticsViewModel(diagnostics);
         BottomWorkspace = new BottomWorkspaceViewModel(Playback, Inputs.Monitor, Lighting, null);
         ShowEditor();   // a device always has the show computer's show open

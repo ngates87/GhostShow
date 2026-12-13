@@ -473,4 +473,25 @@ public class ShowFolderStoreTests : IDisposable
         string file = File.ReadAllText(TimelineFile("Rooms/Hallway.timeline.json"));
         Assert.Contains("\"onRest\": \"FinishPass\"", file);   // by name, readable and safe from reordering
     }
+
+    [Fact]
+#pragma warning disable CS0618   // the old field, as an older show has it
+    public async Task An_older_show_folder_s_track_devices_become_outputs_saved_with_the_show()
+    {
+        // As version 9 saved it: the track names its device.
+        await Save(Show(new ShowTimeline { Name = "A", Tracks = [new TimelineTrack { Name = "Music", Kind = TrackKind.Audio, AudioDevice = "USB Interface" }] }));
+
+        var loaded = (await Load()).Project!;
+        var output = Assert.Single(loaded.AudioOutputs);
+        Assert.Equal(("USB Interface", output.Id), (output.Name, loaded.Timelines[0].Tracks[0].AudioOutput));
+        Assert.True(loaded.Timelines[0].HasUnsavedChanges, "it's to be saved in the new form");
+
+        await Save(loaded);
+        Assert.DoesNotContain("audioDevice", File.ReadAllText(TimelineFile("A.timeline.json")));
+        var again = (await Load()).Project!;
+        Assert.Equal(output.Id, Assert.Single(again.AudioOutputs).Id);
+        Assert.Equal(output.Id, again.Timelines[0].Tracks[0].AudioOutput);
+        Assert.False(again.Timelines[0].HasUnsavedChanges);
+    }
+#pragma warning restore CS0618
 }

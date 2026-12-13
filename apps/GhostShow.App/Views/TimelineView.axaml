@@ -349,7 +349,7 @@
                           <TextBlock Text="Name" Classes="label" />
                           <TextBox Text="{Binding Name}" />
                           <StackPanel Spacing="4" IsVisible="{Binding IsAudio}">
-                            <TextBlock Text="Output device" Classes="label" />
+                            <TextBlock Text="Output" Classes="label" />
                             <DockPanel>
                               <Button DockPanel.Dock="Right" Content="Test" Command="{Binding Row.TestOutputCommand}" Margin="6,0,0,0"
                                       ToolTip.Tip="Play a short tone on this output" />
@@ -359,9 +359,9 @@
                             <TextBlock Text="Side" Classes="label" />
                             <ComboBox ItemsSource="{x:Static vm:TrackRowViewModel.Sides}" SelectedItem="{Binding Row.SelectedSide}" HorizontalAlignment="Stretch"
                                       ToolTip.Tip="Stereo, or one side of the device: both of the file's channels are mixed into it. Left and right can feed different rooms." />
-                            <StackPanel Classes="infoLine" ToolTip.Tip="The sound card or speakers this track plays on. Saved in the show; on a computer without that device the track plays on the default output (set on the Audio screen).">
+                            <StackPanel Classes="infoLine" ToolTip.Tip="One of the show's audio outputs (Main, Lobby…; add them on the Audio screen). Where each plays, a sound card or ASIO channels, is set on each computer's Audio screen: repatch an output there and every track on it follows.">
                               <PathIcon Classes="info" />
-                              <TextBlock Text="On another computer" />
+                              <TextBlock Text="Where it plays" />
                             </StackPanel>
                           </StackPanel>
                           <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding IsAudio}">
@@ -899,7 +899,7 @@
                       <MenuItem Header="{Binding ExpandGlyph, StringFormat='{}{0} Expand / collapse'}" Command="{Binding ToggleExpandedCommand}" IsVisible="{Binding IsLighting}" />
                       <MenuItem Header="Properties…" Command="{Binding EditPropertiesCommand}" />
                       <MenuItem Header="Test output" Command="{Binding TestOutputCommand}" IsVisible="{Binding IsAudio}"
-                                ToolTip.Tip="Play a short tone on this track's output device" />
+                                ToolTip.Tip="Play a short tone on this track's output" />
                       <Separator />
                       <MenuItem Header="Rename" InputGesture="F2" Command="{Binding StartRenameCommand}" />
                       <MenuItem Header="{Binding MuteLabel}" Command="{Binding ToggleMuteCommand}" />

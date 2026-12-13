@@ -28,6 +28,7 @@ sealed class FakeAsio : IAsioDriver
     }
 
     public int OutputChannels { get; }
+    public IReadOnlyList<string> OutputChannelNames { get; init; } = [];
     public double SampleRate { get; }
     public AsioSampleType SampleType => AsioSampleType.Int32LSB;
     public int Frames { get; }

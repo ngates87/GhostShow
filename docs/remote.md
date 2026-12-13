@@ -136,7 +136,8 @@ Audio shows the show computer's devices and the files used by the show; its sett
     to a device waiting for a trigger (`learning`), so it can learn it, and to one watching the inputs, for its monitor.
   - `diagnostics`: how the show computer is running (`report`: output timing, playback, sound, its UI thread, memory
     and recent log messages), about once a second to a device that asked with `watchDiagnostics`.
-  - `audioSetup`: the show computer's sound (`state`: its default output, master volume, how its outputs stand and the
+  - `audioSetup`: the show computer's sound (`state`: where each of the show's audio outputs is patched there, its trim,
+    the tracks on it and how it stands; the master volume; the ASIO driver, its status and its channels' names; and the
     show's sound files), to a device that asked with `watchAudio`, whenever it changes.
   - `inputs`: the show computer's serial ports (`state`: the ports found, and each input device's port, status and last
     command), to a device that asked with `watchInputs`, whenever it changes.
@@ -159,7 +160,8 @@ Audio shows the show computer's devices and the files used by the show; its sett
   - **Watch:** `watch` (`timeline`) says which timeline the device shows. The show computer loads it and sends its
     problems and status.
   - **Sound files:** `audio` (`file`, as the show names it) asks for a sound file's length and waveform.
-  - **Test tone:** `testSound` (`device`, or none for the default output) plays a test tone on the show computer.
+  - **Test tone:** `testSound` (`output`, one of the show's audio outputs, or none for Main; `side`) plays a test tone
+    on the show computer, where that output is patched there.
   - **Edits:** `edit` (`description`, `ops`, and a `merge` number: edits with one number in quick succession are one
     undo step) changes the show. See `libs/GhostShow.Web/RemoteServer.Edits.cs` for how it works and
     `apps/GhostShow.App/Client/RemoteEdits.cs` for the browser's side.
@@ -185,14 +187,17 @@ Audio shows the show computer's devices and the files used by the show; its sett
   - **Inputs:** `watchInputs` (`on`) says the device shows the inputs (the browser build does from each hello).
     `pickPort` (`device`, `port`, or none) puts one of the show's input devices on a port the show computer offered;
     `enableInput` (`device`, `on`) turns listening to it off or on; `refreshPorts` lists the ports again.
-  - **Audio screen:** `watchAudio` (`on`) says the device's Audio screen opened or closed. `chooseAudioDevice` (`device`,
-    or none for the system's default) sets the show computer's default output; `setVolume` (`volume`, 0 to 1) its
-    master volume. Neither waits for the sound card: the state says how it went.
+  - **Audio screen:** `watchAudio` (`on`) says the device's Audio screen opened or closed. `patchOutput` (`output`, or
+    none for Main; `destination`: a sound card by name, ASIO channels as "ASIO: driver 5+6" or "ASIO: driver 5", or
+    none: Main to the system's default, another output to nowhere, so it plays on Main) patches one of the show's
+    outputs on the show computer; `setTrim` (`output`, `trim` 0 to 1) sets its level; `chooseAsio` (`driver`, or none)
+    picks the ASIO driver; `setVolume` (`volume`, 0 to 1) sets the master volume. None of them waits for the sound
+    card: the state says how it went. The outputs themselves (adding, renaming, removing) are show edits (`edit`).
   - **Diagnostics:** `watchDiagnostics` (`on`) says the device's Diagnostics screen opened or closed; the show computer
     measures itself only while one is.
   - **Where they run:** on the show computer's UI thread, through the same view models as the desktop's controls
     (`IShowControl`).
-  - **Roles:** the show computer checks the device's role for each command. `open`, `edit`, `undo`, `redo`, `save`, `learning`, `pickPort`, `enableInput`, `refreshPorts`, `chooseAudioDevice`, the file menu's commands,
+  - **Roles:** the show computer checks the device's role for each command. `open`, `edit`, `undo`, `redo`, `save`, `learning`, `pickPort`, `enableInput`, `refreshPorts`, `patchOutput`, `setTrim`, `chooseAsio`, the file menu's commands,
     `saveProfile`, `deleteProfile`, `downloadLibrary`, `scanOutputs`, `assignOutput` and the commands that set levels are
     editor-only; an operator may run the show but not change it.
 - **The fixture library:** `GET /api/library?token=…` gives the whole library, one profile per line of JSON, compressed

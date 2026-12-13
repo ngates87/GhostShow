@@ -113,6 +113,7 @@ public static class ProjectStore
         }
         if (version < 8) LegacySerialTriggers.Apply(project);
         if (version < 9) LegacySerialTriggers.SplitValues(project);
+        if (version < 10) LegacyAudioDevices.Apply(project);   // a single-file show's timelines are inside it
         project.Version = Project.CurrentSchemaVersion;
         return new ProjectLoadResult(project, null, migratedOutputs, version);
     }

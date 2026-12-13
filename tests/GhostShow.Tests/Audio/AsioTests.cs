@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using GhostShow.Audio;
 using GhostShow.Audio.Asio;
 using GhostShow.Core.Playback;
+using GhostShow.Core.Storage;
 using GhostShow.Core.Timeline;
 using Microsoft.Extensions.Logging;
 using NAudio.Wave.Asio;
@@ -10,8 +11,9 @@ namespace GhostShow.Tests.Audio;
 
 /// <summary>
 /// ASIO outputs, on a stand-in driver (<see cref="FakeAsio"/>) that asks for its buffers in real time like an interface
-/// does, so the service's mixing, routing, and loss and recovery run for real; the default output is miniaudio's null
-/// device, as in <see cref="AudioServiceTests"/>. Nothing here opens a real ASIO driver.
+/// does, so the service's mixing, the patch (outputs to channels, and their trims), and loss and recovery run for real;
+/// the default output is miniaudio's null device, as in <see cref="AudioServiceTests"/>. Nothing here opens a real ASIO
+/// driver.
 /// </summary>
 public class AsioTests : IAsyncLifetime
 {
@@ -20,6 +22,7 @@ public class AsioTests : IAsyncLifetime
     readonly AudioService _audio;
     string? _cannotOpen;
     int _channels = 6;
+    IReadOnlyList<string> _channelNames = [];
     string? _toneFile;
 
     public AsioTests()
@@ -27,7 +30,7 @@ public class AsioTests : IAsyncLifetime
         _audio = new AudioService(_log, useNullDevice: true, new AsioDrivers(() => ["Fake ASIO", "Other ASIO"], name =>
         {
             if (_cannotOpen is { } reason) throw new InvalidOperationException(reason);
-            var driver = new FakeAsio(_channels, 44100);
+            var driver = new FakeAsio(_channels, 44100) { OutputChannelNames = _channelNames };
             lock (_opened) _opened.Add(driver);
             return driver;
         }));
@@ -48,11 +51,24 @@ public class AsioTests : IAsyncLifetime
     }
 
     /// <summary>Lets the interface play a while, then the channels that played (over 1 %): "3 4".</summary>
-    async Task<string> HeardOn(TimeSpan? over = null)
+    async Task<string> HeardOn(TimeSpan? over = null) =>
+        string.Join(" ", (await Peaks(over)).Select((peak, channel) => (peak, channel)).Where(c => c.peak > 0.01f).Select(c => c.channel + 1));
+
+    /// <summary>Lets the interface play a while, then each channel's loudest sample.</summary>
+    async Task<float[]> Peaks(TimeSpan? over = null)
     {
         Interface.TakePeaks();
         await Task.Delay(over ?? TimeSpan.FromMilliseconds(250));
-        return string.Join(" ", Interface.TakePeaks().Select((peak, channel) => (peak, channel)).Where(c => c.peak > 0.01f).Select(c => c.channel + 1));
+        return Interface.TakePeaks();
+    }
+
+    /// <summary>One of the show's outputs, patched to these channels (the only output the show uses), and open.</summary>
+    async Task<Guid> Patched(string destination)
+    {
+        var output = Guid.NewGuid();
+        _audio.UsePatch([new AudioPatch(output, destination)], 1, [output]);
+        await Eventually.True(() => _audio.Status.Outputs.Single().Open, "its channels open");
+        return output;
     }
 
     /// <summary>A 48 kHz stereo WAV of A440 on the left only, so which channel it reaches shows.</summary>
@@ -72,19 +88,26 @@ public class AsioTests : IAsyncLifetime
         return _toneFile;
     }
 
-    static AudioCue Cue(string path, string? device, AudioSide side = AudioSide.Stereo) =>
+    static AudioCue Cue(string path, Guid? output, AudioSide side = AudioSide.Stereo) =>
         new(Guid.NewGuid(), Path.GetFileName(path), path, Start: 0, End: null, Offset: 0, Volume: 1, FadeIn: 0, FadeOut: 0, Loop: false)
         {
-            Device = device,
+            Output = output,
             Side = side,
         };
 
     [Fact]
-    public void An_interface_s_outputs_are_its_channels_in_pairs_and_an_odd_last_one_alone()
+    public void An_output_is_patched_to_any_left_and_right_channel_of_a_driver_or_to_one()
     {
-        Assert.Equal(["ASIO: X 1+2", "ASIO: X 3+4"], AsioOutput.Names("X", 4));
-        Assert.Equal(["ASIO: X 1+2", "ASIO: X 3+4", "ASIO: X 5"], AsioOutput.Names("X", 5));
-        Assert.Equal(["ASIO: X 1"], AsioOutput.Names("X", 1));
+        Assert.Equal("ASIO: Dante Virtual Soundcard 5+6", AsioDestination.Format("Dante Virtual Soundcard", 5, 6));
+        Assert.Equal("ASIO: X 9+2", AsioDestination.Format("X", 9, 2));
+        Assert.Equal("ASIO: X 3", AsioDestination.Format("X", 3, null));
+
+        Assert.True(AsioDestination.TryParse("ASIO: Dante Virtual Soundcard 5+6", out string driver, out int left, out int? right));
+        Assert.Equal(("Dante Virtual Soundcard", 5, (int?)6), (driver, left, right));
+        Assert.True(AsioDestination.TryParse("ASIO: X 3", out driver, out left, out right));
+        Assert.Equal(("X", 3, (int?)null), (driver, left, right));
+        foreach (string? notAsio in new[] { "Speakers", "ASIO: X", "ASIO: X 0+1", "ASIO: X 1+a", "ASIO: X 1+2+3", null })
+            Assert.False(AsioDestination.TryParse(notAsio, out _, out _, out _), notAsio);
     }
 
     [Theory]
@@ -123,41 +146,52 @@ public class AsioTests : IAsyncLifetime
     };
 
     [Fact]
-    public async Task Choosing_a_driver_opens_it_and_lists_its_outputs_after_the_sound_cards()
+    public async Task Choosing_a_driver_opens_it_and_says_its_channels_for_the_patch()
     {
         Assert.Equal(["Fake ASIO", "Other ASIO"], _audio.InstalledAsioDrivers());
-        Assert.DoesNotContain(await _audio.ListDevicesAsync(), d => d.StartsWith("ASIO"));
+        _channelNames = ["Analog 1", "Analog 2", "ADAT 1", "ADAT 2", "", "SPDIF R"];
 
         Assert.Null(await _audio.UseAsioAsync("Fake ASIO"));
 
-        var devices = await _audio.ListDevicesAsync();
-        Assert.Equal(["ASIO: Fake ASIO 1+2", "ASIO: Fake ASIO 3+4", "ASIO: Fake ASIO 5+6"], devices.Skip(devices.Count - 3));
-        Assert.Equal(new AsioStatus("Fake ASIO", true, "6 outputs · 44.1 kHz, 32-bit", null), _audio.Status.Asio);
+        var asio = _audio.Status.Asio!;
+        Assert.Equal(("Fake ASIO", true, "6 outputs · 44.1 kHz, 32-bit", (string?)null), (asio.Driver, asio.Open, asio.Description, asio.Error));
+        Assert.Equal(["Analog 1", "Analog 2", "ADAT 1", "ADAT 2", "", "SPDIF R"], asio.Channels);
+        Assert.DoesNotContain(await _audio.ListDevicesAsync(), d => d.StartsWith("ASIO"));   // patched to by channel, not listed as devices
         await Eventually.True(() => Interface.Periods > 3, "the interface asks for its buffers");
     }
 
     [Fact]
-    public async Task A_test_tone_plays_on_its_pair_only_and_a_side_picks_one_channel()
+    public async Task A_test_tone_plays_on_its_output_s_channels_only_and_a_side_picks_one()
     {
         await _audio.UseAsioAsync("Fake ASIO");
-        _audio.UseOutputs(["ASIO: Fake ASIO 3+4"]);
-        await Eventually.True(() => _audio.Status.Outputs.Single().Open, "the pair opens");
+        var lobby = await Patched("ASIO: Fake ASIO 3+4");
 
-        Assert.True(_audio.PlayTestSound("ASIO: Fake ASIO 3+4"));
+        Assert.True(_audio.TestOutput(lobby));
         Assert.Equal("3 4", await HeardOn());
 
-        Assert.True(_audio.PlayTestSound("ASIO: Fake ASIO 3+4", AudioSide.Right));
+        Assert.True(_audio.TestOutput(lobby, AudioSide.Right));
         Assert.Equal("4", await HeardOn());
     }
 
     [Fact]
-    public async Task A_lone_last_channel_gets_both_sides_of_a_sound()
+    public async Task An_output_s_left_and_right_can_be_any_two_channels()
     {
-        _channels = 5;
         await _audio.UseAsioAsync("Fake ASIO");
-        _audio.UseOutputs(["ASIO: Fake ASIO 5"]);
-        await Eventually.True(() => _audio.Status.Outputs.Single().Open, "the channel opens");
-        var cue = Cue(LeftToneFile(2), "ASIO: Fake ASIO 5", AudioSide.Right);   // its left side mixed into its right
+        var stage = await Patched("ASIO: Fake ASIO 6+2");
+
+        Assert.True(_audio.TestOutput(stage, AudioSide.Left));
+        Assert.Equal("6", await HeardOn());
+
+        Assert.True(_audio.TestOutput(stage, AudioSide.Right));
+        Assert.Equal("2", await HeardOn());
+    }
+
+    [Fact]
+    public async Task A_mono_output_gets_both_sides_of_a_sound()
+    {
+        await _audio.UseAsioAsync("Fake ASIO");
+        var effects = await Patched("ASIO: Fake ASIO 5");
+        var cue = Cue(LeftToneFile(2), effects, AudioSide.Right);   // its left side mixed into its right
 
         _audio.Start(cue, TimeSpan.Zero, 1);
 
@@ -165,12 +199,56 @@ public class AsioTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task An_output_s_trim_sets_its_level_and_Main_has_a_trim_of_its_own()
+    {
+        await _audio.UseAsioAsync("Fake ASIO");
+        Assert.True(await _audio.OpenAsync("ASIO: Fake ASIO 5+6"));   // Main on the interface too, to hear it
+        var lobby = Guid.NewGuid();
+        _audio.UsePatch([new AudioPatch(lobby, "ASIO: Fake ASIO 1+2")], mainTrim: 0.2, [lobby]);
+        await Eventually.True(() => _audio.Status.Outputs.Single().Open, "its channels open");
+
+        Assert.True(_audio.TestOutput(lobby));
+        float full = (await Peaks())[0];   // Main's trim isn't the lobby's
+        _audio.UsePatch([new AudioPatch(lobby, "ASIO: Fake ASIO 1+2", Trim: 0.5)], mainTrim: 0.2, [lobby]);
+        Assert.True(_audio.TestOutput(lobby));
+        float half = (await Peaks())[0];
+        Assert.True(_audio.TestOutput(null));
+        float main = (await Peaks())[4];
+
+        Assert.InRange(full, 0.1f, 1f);
+        Assert.InRange(half / full, 0.42, 0.58);
+        Assert.InRange(main / full, 0.15, 0.25);
+    }
+
+    [Fact]
+    public async Task Repatching_an_output_moves_its_sounds_and_a_trim_doesn_t()
+    {
+        await _audio.UseAsioAsync("Fake ASIO");
+        var lobby = await Patched("ASIO: Fake ASIO 1+2");
+        var cue = Cue(LeftToneFile(3), lobby);
+        _audio.Start(cue, TimeSpan.Zero, 1);
+        Assert.Equal("1", await HeardOn());
+        int generation = _audio.Generation;
+
+        _audio.UsePatch([new AudioPatch(lobby, "ASIO: Fake ASIO 1+2", Trim: 0.5)], 1, [lobby]);
+        Assert.Equal(generation, _audio.Generation);   // the same channels, quieter: it plays on
+
+        AudioPatch[] moved = [new(lobby, "ASIO: Fake ASIO 5+6")];
+        _audio.UsePatch(moved, 1, [lobby]);
+        Assert.True(_audio.Generation > generation, "the player is told to restart its sounds where they belong");
+        await Eventually.True(() => _audio.Status.Outputs.Any(o => o is { Name: "ASIO: Fake ASIO 5+6", Open: true }), "the new channels open");
+
+        _audio.Start(cue, TimeSpan.FromSeconds(0.5), 1);   // as the player does, on the new generation
+        Assert.Equal("5", await HeardOn());
+        _audio.UsePatch(moved, 1, [lobby]);   // a second later
+        Assert.Equal(["ASIO: Fake ASIO 5+6"], _audio.Status.Outputs.Select(o => o.Name));   // the old ones close once nothing plays on them
+    }
+
+    [Fact]
     public async Task A_track_s_left_and_right_stay_apart_and_a_48_kHz_file_plays_in_real_time_on_a_44_1_kHz_interface()
     {
         await _audio.UseAsioAsync("Fake ASIO");
-        _audio.UseOutputs(["ASIO: Fake ASIO 1+2"]);
-        await Eventually.True(() => _audio.Status.Outputs.Single().Open, "the pair opens");
-        var cue = Cue(LeftToneFile(1), "ASIO: Fake ASIO 1+2");
+        var cue = Cue(LeftToneFile(1), await Patched("ASIO: Fake ASIO 1+2"));
         var clock = System.Diagnostics.Stopwatch.StartNew();
 
         _audio.Start(cue, TimeSpan.Zero, 1);
@@ -181,9 +259,11 @@ public class AsioTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_track_routed_to_an_ASIO_output_plays_on_the_default_output_until_the_driver_opens_then_moves()
+    public async Task An_output_patched_to_ASIO_plays_on_the_default_output_until_the_driver_opens_then_moves()
     {
-        var cue = Cue(LeftToneFile(3), "ASIO: Fake ASIO 3+4");
+        var lobby = Guid.NewGuid();
+        _audio.UsePatch([new AudioPatch(lobby, "ASIO: Fake ASIO 3+4")], 1, [lobby]);
+        var cue = Cue(LeftToneFile(3), lobby);
         _audio.Start(cue, TimeSpan.Zero, 1);
         await Eventually.True(() => _audio.Status.MissingOutputs.Contains("ASIO: Fake ASIO 3+4"), "it's listed as not connected");
         int generation = _audio.Generation;
@@ -225,25 +305,22 @@ public class AsioTests : IAsyncLifetime
     {
         await _audio.UseAsioAsync("Fake ASIO");
         var first = Interface;
-        _audio.UseOutputs(["ASIO: Fake ASIO 1+2"]);
-        await Eventually.True(() => _audio.Status.Outputs.Single().Open, "the pair opens");
+        await Patched("ASIO: Fake ASIO 1+2");
         int generation = _audio.Generation;
 
         await _audio.UseAsioAsync("Other ASIO");
 
         Assert.True(first.Disposed, "the first driver is released");
-        Assert.False(_audio.Status.Outputs.Single().Open);
+        Assert.False(_audio.Status.Outputs.Single().Open);   // patched to the first driver's channels: not connected
         Assert.True(_audio.Generation > generation);
-        Assert.Contains("ASIO: Other ASIO 1+2", await _audio.ListDevicesAsync());
-        Assert.DoesNotContain("ASIO: Fake ASIO 1+2", await _audio.ListDevicesAsync());
+        Assert.Equal("Other ASIO", _audio.Status.Asio!.Driver);
     }
 
     [Fact]
     public async Task An_interface_that_asks_to_be_reset_is_opened_again()
     {
         await _audio.UseAsioAsync("Fake ASIO");
-        _audio.UseOutputs(["ASIO: Fake ASIO 1+2"]);
-        await Eventually.True(() => _audio.Status.Outputs.Single().Open, "the pair opens");
+        await Patched("ASIO: Fake ASIO 1+2");
         var first = Interface;
         bool listChanged = false;
         _audio.DevicesChanged += () => listChanged = true;

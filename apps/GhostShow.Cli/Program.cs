@@ -115,6 +115,7 @@ static async Task<int> Run(string[] args)
         return 2;
     }
     await AdoptMigratedOutputs(opened, settings, log);
+    if (LegacyAudioDevices.CarryOver(session.Project, settings)) await MachineSettingsStore.SaveAsync(settings, AppPaths.Default);
     foreach (var issue in session.Patch.Issues) log.LogWarning("Patch: {Issue}", issue.Message);
 
     var timeline = session.Project.FindTimeline(args[2]);
@@ -142,6 +143,9 @@ static async Task<int> Run(string[] args)
         if (settings.Audio.AsioDriver is { } asio) await audioService.UseAsioAsync(asio);
         await audioService.OpenAsync(settings.Audio.DeviceName);
         audioService.MasterVolume = settings.Audio.MasterVolume;
+        // Where each of the show's outputs plays on this computer (the Audio screen's patch).
+        var showOutputs = session.Project.AudioOutputs.Select(o => o.Id).ToHashSet();
+        audioService.UsePatch(settings.Audio.Patches.Where(p => showOutputs.Contains(p.Output)), settings.Audio.MainTrim, showOutputs);
         MeasureAudioFiles(session, timeline, audioService);
     }
     var player = new ShowPlayer(engine, audio, new StopwatchClock());

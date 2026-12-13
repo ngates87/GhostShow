@@ -6,8 +6,8 @@ namespace GhostShow.App.Client;
 
 /// <summary>
 /// The show computer's sound, from a device's Audio screen: its state arrives as "audioSetup" messages while the screen
-/// is open (<see cref="SetWatching"/>), and choosing the output, the ASIO driver, the volume and test tones are asked of
-/// the show computer.
+/// is open (<see cref="SetWatching"/>), and patching outputs, trims, the ASIO driver, the volume and test tones are asked
+/// of the show computer.
 /// </summary>
 sealed class RemoteAudioSetup(RemoteLink link) : IAudioSetup
 {
@@ -39,15 +39,21 @@ sealed class RemoteAudioSetup(RemoteLink link) : IAudioSetup
         Changed?.Invoke();
     }
 
-    public Task<string?> ChooseDeviceAsync(string? device) => link.RequestAsync("chooseAudioDevice", ("device", device));
+    public Task<string?> PatchAsync(Guid output, string? destination) =>
+        link.RequestAsync("patchOutput", ("output", OutputField(output)), ("destination", destination));
+
+    public void SetTrim(Guid output, double trim) => link.Send("setTrim", ("output", OutputField(output)), ("trim", trim));
+
+    /// <summary>Main (<see cref="Guid.Empty"/>) is sent as no output.</summary>
+    static string? OutputField(Guid output) => output == Guid.Empty ? null : output.ToString();
 
     public Task<string?> ChooseAsioAsync(string? driver) => link.RequestAsync("chooseAsio", ("driver", driver));
 
     public void SetVolume(double volume) => link.Send("setVolume", ("volume", volume));
 
-    public string? TestSound(string? device)
+    public string? TestSound(Guid output)
     {
-        link.Send("testSound", ("device", device));
+        link.Send("testSound", ("output", OutputField(output)));
         return null;
     }
 }

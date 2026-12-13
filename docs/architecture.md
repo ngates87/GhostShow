@@ -11,7 +11,7 @@ Phase 2 added timelines, show playback and audio. Timelines, playback and audio 
 |---|---|---|
 | `GhostShow.Core` | Engine state and commands, universe model, fixture profiles/patching/validation, storage, diagnostics primitives, timeline model and compiler, players (one per timeline), the playback manager that merges them, and the playback loop | `Microsoft.Extensions.Logging.Abstractions` only |
 | `GhostShow.Dmx` | Output service, device interface, simulator, Open DMX / USB Pro / Art-Net drivers, adapter discovery | Core, `System.IO.Ports` |
-| `GhostShow.Audio` | Audio output (`AudioService`, implementing Core's `IAudioOutput`): devices, streaming WAV/MP3, mixing, device-loss recovery; ASIO interfaces (`Asio/`: one driver at a time, its channels in pairs as outputs, fed from SoundFlow's mixers) | Core, SoundFlow (MIT), NAudio.Asio (MIT, ASIO on Windows) |
+| `GhostShow.Audio` | Audio output (`AudioService`, implementing Core's `IAudioOutput`): devices, streaming WAV/MP3, mixing, device-loss recovery; ASIO interfaces (`Asio/`: one driver at a time, outputs patched to any of its channels, fed from SoundFlow's mixers) | Core, SoundFlow (MIT), NAudio.Asio (MIT, ASIO on Windows) |
 | `GhostShow.Inputs` | Inputs that press show buttons: serial devices (`SerialInputs`, a `SerialInputService` per device: its port, one command per line, retried while missing); Stream Deck, OSC and MIDI later | `System.IO.Ports` |
 | `GhostShow.App` | Avalonia desktop UI | Core, Dmx, Audio, Inputs, Web (Dmx, Audio and Inputs are used at startup and on their setup screens) |
 | `GhostShow.Web` | The web remote: an ASP.NET Core server inside the app, pairing, the live WebSocket, and the web app (`client/`: Svelte, built with Node and embedded); see [remote.md](remote.md) | Core, ASP.NET Core (shared framework) |
@@ -82,10 +82,11 @@ output timing. Only visible screens refresh, and only changed monitor cells are 
 on the channels it controls. Stop releases the timeline layer, so manual levels come back exactly as they were.
 
 **Show vs machine.** `ShowSession` holds the open show (`Project`: universes, fixtures, timelines) and applies it to
-the engine. Which hardware drives which universe, and the default audio device and master volume, are per computer,
-in `MachineSettings`, applied by `OutputManager` and `AudioService`. The exception is an audio track's output: like
-VenueMagic, each audio track can name an output device, saved in the show; a computer without that device plays the
-track on its default output (with a warning) until it's plugged in.
+the engine. Which hardware drives which universe, where each of the show's audio outputs plays (the patch: a sound card
+or ASIO channels, with a trim) and the master volume are per computer, in `MachineSettings`, applied by
+`OutputManager` and `AudioService`. Like VenueMagic, the show lists named audio outputs and each audio track picks one;
+like input devices, each computer says where each one is. An output that isn't patched, or whose device isn't
+connected, plays on Main (with a warning) meanwhile (docs/plan-audio-outputs.md).
 A show opened on another machine keeps its patch and uses that machine's hardware; universes with no hardware
 assigned go to the simulator.
 
@@ -99,7 +100,7 @@ new show, open show, recent shows (kept in machine settings). With a show open, 
 |---|---|
 | Timeline | The timeline tree, open timelines as tabs, the editor |
 | Lighting | DMX setup (universes and their hardware), Fixtures, Control, Channels (raw faders), Monitor |
-| Audio | Default output device, master volume, test sound, the other outputs tracks are routed to (connected or not, test each), the show's sound files |
+| Audio | The patch panel: the show's audio outputs (Main, and any added) and where each plays on this computer (a sound card or ASIO channels, trim, what uses it, connected or not, test each); master volume; the ASIO driver; the show's sound files |
 | Diagnostics | Output and playback timing, audio status, UI responsiveness, memory, recent events |
 
 The editor is the first tab because it's where most of the work happens. Closing a show leaves an empty show
@@ -193,7 +194,7 @@ version of these calls goes over the network to the show computer's `ShowPlaybac
 | Output thread bug | Logged as critical, status Faulted; the app keeps running |
 | Controlled stop (closing the app, ending a CLI run, changing an output) | Sends all-zero frames for 0.5 s (blackout), disconnects, releases the device. The window waits for this before closing. `StopAsync` gives up after 3 s and logs it if a driver hangs |
 | Crash, power loss, unplugging | Nothing can be sent. Fixtures follow their own DMX-loss setting (see below) |
-| Audio device missing or unplugged | Reported on the Audio screen and in Diagnostics, retried every 3 s; when it's back, sounds that should be playing restart at the right place. A track's own output that's missing plays on the default output meanwhile (and is listed under the toolbar's ⚠). Lighting is unaffected |
+| Audio device missing or unplugged | Reported on the Audio screen and in Diagnostics, retried every 3 s; when it's back, sounds that should be playing restart at the right place. An output whose device is missing plays on Main meanwhile (and is listed under the toolbar's ⚠). Lighting is unaffected |
 | Serial input device missing, in use or unplugged | Said on the Inputs screen and under the toolbar's ⚠, retried every 3 s; commands are read again as soon as it's back, also when a USB device comes back on another port (found by its serial number). A port a DMX adapter is on is never opened for input |
 | Missing sound file, unpatched fixture, other timeline problems | That event is skipped and listed on the Timeline screen; the rest of the show plays |
 | Playback update throws (a bug) | Logged once, counted in Diagnostics; playback carries on with the next update |

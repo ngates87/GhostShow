@@ -35,6 +35,8 @@ sealed class NAudioAsioDriver : IAsioDriver
             if (capabilities.SampleRate <= 0 && _driver.IsSampleRateSupported(48000)) _driver.SetSampleRate(48000);
             capabilities = _driver.Capabilities;
             OutputChannels = capabilities.NbOutputChannels;
+            OutputChannelNames = [.. Enumerable.Range(0, OutputChannels)
+                .Select(c => c < (capabilities.OutputChannelInfos?.Length ?? 0) ? capabilities.OutputChannelInfos![c].name?.Trim() ?? "" : "")];
             SampleRate = capabilities.SampleRate;
             SampleType = OutputChannels > 0 ? capabilities.OutputChannelInfos[0].type : AsioSampleType.Float32LSB;
             _driver.ResetRequestCallback = () => ResetRequested?.Invoke();
@@ -75,6 +77,7 @@ sealed class NAudioAsioDriver : IAsioDriver
     }
 
     public int OutputChannels { get; }
+    public IReadOnlyList<string> OutputChannelNames { get; } = [];
     public double SampleRate { get; }
     public AsioSampleType SampleType { get; }
     public event Action? ResetRequested;

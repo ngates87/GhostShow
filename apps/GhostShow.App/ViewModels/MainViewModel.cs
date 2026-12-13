@@ -104,7 +104,7 @@ public sealed partial class MainViewModel : ShellViewModel
         _serverTick = server.Tick;
         _remote = server.Remote;
         Remote = new RemoteViewModel(_remote);
-        Audio = new AudioViewModel(window?.Audio ?? (IAudioSetup)_audioSetup, AudioDevices);
+        Audio = new AudioViewModel(Session, window?.Audio ?? (IAudioSetup)_audioSetup, AudioDevices);
         _ = AudioDevices.RefreshAsync();
         Guide = new SetupGuideViewModel(session, settings, page => CurrentPage = page, () =>
         {

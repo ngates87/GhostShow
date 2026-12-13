@@ -45,14 +45,15 @@ public class AudioCueTests : IDisposable
     }
 
     [Fact]
-    public void Cues_play_on_their_tracks_output_device()
+    public void Cues_play_on_their_tracks_output()
     {
-        var routed = new TimelineTrack { Kind = TrackKind.Audio, AudioDevice = "USB Audio CODEC", Events = [new AudioEvent { File = "thunder.wav" }] };
-        var unrouted = new TimelineTrack { Kind = TrackKind.Audio, AudioDevice = " ", Events = [new AudioEvent { File = "thunder.wav", Start = S(5) }] };
+        var lobby = Guid.NewGuid();
+        var routed = new TimelineTrack { Kind = TrackKind.Audio, AudioOutput = lobby, Events = [new AudioEvent { File = "thunder.wav" }] };
+        var main = new TimelineTrack { Kind = TrackKind.Audio, Events = [new AudioEvent { File = "thunder.wav", Start = S(5) }] };
 
-        var compiled = Compile(Timeline(routed, unrouted), Context(showFolder: _dir.Path));
+        var compiled = Compile(Timeline(routed, main), Context(showFolder: _dir.Path));
 
-        Assert.Equal(["USB Audio CODEC", null], compiled.AudioCues.Select(c => c.Device));
+        Assert.Equal([lobby, null], compiled.AudioCues.Select(c => c.Output));
     }
 
     [Fact]

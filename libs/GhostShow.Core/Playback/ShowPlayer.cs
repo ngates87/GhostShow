@@ -378,7 +378,7 @@ public sealed class ShowPlayer
             long? fileLength = _audio.GetLength(cue.Path)?.Ticks;
             var offset = TimeSpan.FromTicks(cue.FileOffsetAt(position, fileLength));
 
-            if (!_activeAudio.TryGetValue(cue.EventId, out var active) || active.Path != cue.Path || active.Loop != cue.Loop || active.Device != cue.Device || active.Side != cue.Side)
+            if (!_activeAudio.TryGetValue(cue.EventId, out var active) || active.Path != cue.Path || active.Loop != cue.Loop || active.Output != cue.Output || active.Side != cue.Side)
             {
                 _audio.Start(cue, offset, volume);
                 _activeAudio[cue.EventId] = cue;

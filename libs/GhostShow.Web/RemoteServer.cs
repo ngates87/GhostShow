@@ -359,7 +359,7 @@ public sealed partial class RemoteServer : IAsyncDisposable
     // ---- commands ----
 
     /// <summary>What only an editor may do; an operator may run the show (play, stop, buttons, Blackout) but not change it.</summary>
-    static readonly HashSet<string> EditorOnly = ["open", "edit", "undo", "redo", "save", "listShows", "newShow", "openShow", "saveShowAs", "renameShow", "learning", "refreshPorts", "pickPort", "enableInput", "chooseAudioDevice", "chooseAsio", "saveProfile", "deleteProfile", "downloadLibrary",
+    static readonly HashSet<string> EditorOnly = ["open", "edit", "undo", "redo", "save", "listShows", "newShow", "openShow", "saveShowAs", "renameShow", "learning", "refreshPorts", "pickPort", "enableInput", "patchOutput", "setTrim", "chooseAsio", "saveProfile", "deleteProfile", "downloadLibrary",
                                                   "scanOutputs", "assignOutput", "setChannel", "clearUniverse", "setFixtureChannel", "setFixtureControl"];
 
     /// <summary>A message from a device: a command, run on the show's thread, answered with a result.</summary>
@@ -477,7 +477,8 @@ public sealed partial class RemoteServer : IAsyncDisposable
             "press" => control.PressButton(Id("button")),
             "open" => control.Open(Id("timeline")),
             "audio" => SendAudioFile(connection, message["file"]?.GetValue<string>() ?? throw new FormatException("No file.")),
-            "testSound" => control.TestSound(message["device"]?.GetValue<string>(), Enum.Parse<AudioSide>(message["side"]?.GetValue<string>() ?? nameof(AudioSide.Stereo))),
+            "testSound" => control.TestSound(message["output"]?.GetValue<string>() is { } output ? Guid.Parse(output) : null,
+                                             Enum.Parse<AudioSide>(message["side"]?.GetValue<string>() ?? nameof(AudioSide.Stereo))),
             _ => "This version of GhostShow doesn't know that command.",
         };
     }

@@ -14,6 +14,9 @@ public interface IAsioDriver : IDisposable
     /// <summary>How many output channels the interface has.</summary>
     int OutputChannels { get; }
 
+    /// <summary>Their names, as the driver gives them ("Analog 1", "DVS Transmit 3"); "" where it doesn't.</summary>
+    IReadOnlyList<string> OutputChannelNames { get; }
+
     /// <summary>The interface's sample rate, as it's set now (the show plays at it rather than changing it).</summary>
     double SampleRate { get; }
 

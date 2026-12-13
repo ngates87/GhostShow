@@ -87,4 +87,20 @@ public class MachineSettingsStoreTests : IDisposable
         settings.RemoveRecentShow(settings.RecentShows[0]);
         Assert.DoesNotContain(settings.RecentShows, p => p.EndsWith("show5"));
     }
+
+    [Fact]
+    public async Task The_audio_patch_and_trims_survive_a_save_and_reload()
+    {
+        Guid lobby = Guid.NewGuid(), effects = Guid.NewGuid();
+        var settings = new MachineSettings();
+        settings.Audio = settings.Audio.WithPatch(lobby, new AudioPatch(lobby, "ASIO: Dante Virtual Soundcard 5+6", 0.8))
+                                       .WithPatch(effects, new AudioPatch(effects, "USB Interface")) with { MainTrim = 0.9, DeviceName = "Speakers" };
+        settings.Audio = settings.Audio.WithPatch(effects, null);   // unpatched again
+
+        await MachineSettingsStore.SaveAsync(settings, _paths, TestContext.Current.CancellationToken);
+        var loaded = (await MachineSettingsStore.LoadAsync(_paths, TestContext.Current.CancellationToken)).Settings;
+
+        Assert.Equal([new AudioPatch(lobby, "ASIO: Dante Virtual Soundcard 5+6", 0.8)], loaded.Audio.Patches);
+        Assert.Equal((0.9, "Speakers"), (loaded.Audio.MainTrim, loaded.Audio.DeviceName));
+    }
 }

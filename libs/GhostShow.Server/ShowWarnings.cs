@@ -7,7 +7,7 @@ namespace GhostShow.Server;
 public static class ShowWarnings
 {
     /// <summary>Patch errors and warnings, failing DMX outputs, audio outputs that aren't connected, inputs that aren't listening.</summary>
-    public static List<string> Collect(ShowServices services, LocalInputSetup inputs)
+    public static List<string> Collect(ShowServices services, LocalInputSetup inputs, LocalAudioSetup audio)
     {
         var warnings = new List<string>();
         var issues = services.Session.Patch.Issues;
@@ -17,8 +17,7 @@ public static class ShowWarnings
         if (overlaps > 0) warnings.Add($"{overlaps} patch warnings (e.g. overlapping addresses). See Fixtures.");
         foreach (var service in services.Outputs.Services.Where(s => s.Status == DmxOutputStatus.Faulted))
             warnings.Add($"Universe {service.Universe}: {service.LastError} Retrying.");
-        foreach (var output in services.Audio.Status.MissingOutputs)
-            warnings.Add($"Audio output '{output}' isn't connected: its tracks play on the default output. See Audio.");
+        warnings.AddRange(audio.Warnings);
         warnings.AddRange(inputs.Warnings);
         return warnings;
     }

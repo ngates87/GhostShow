@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GhostShow.Core.Playback;
 using Microsoft.Extensions.Logging;
 using SoundFlow.Abstracts;
 using SoundFlow.Structs;
@@ -6,9 +7,9 @@ using SoundFlow.Structs;
 namespace GhostShow.Audio.Asio;
 
 /// <summary>
-/// The ASIO driver in use (one at a time, as in VenueMagic) and its outputs: its channels in pairs, "ASIO: {driver} 1+2",
-/// "3+4"…, each a device of its own (<see cref="AsioChannelDevice"/>) that tracks are routed to by name like any sound
-/// card, a track's side picking one channel of the pair. An odd last channel is an output of its own ("5").
+/// The ASIO driver in use (one at a time, as in VenueMagic) and its channels. An output of the show is patched to a left
+/// and a right channel ("ASIO: {driver} 5+6", or "5+9"), or to one ("ASIO: {driver} 5"); each of those is a device of its
+/// own (<see cref="AsioChannelDevice"/>), opened by that name like any sound card.
 ///
 /// The driver calls <see cref="Fill"/> on its audio thread for every period: each open pair's mixer plays into its
 /// channels, the rest are silent. If it stops calling (the interface unplugged, or taken by another program) or asks to be
@@ -16,8 +17,6 @@ namespace GhostShow.Audio.Asio;
 /// </summary>
 sealed class AsioOutput : IDisposable
 {
-    public const string Prefix = "ASIO: ";
-
     /// <summary>How long without a period before the interface counts as gone (periods are a few milliseconds).</summary>
     static readonly TimeSpan Silence = TimeSpan.FromSeconds(2);
 
@@ -44,7 +43,8 @@ sealed class AsioOutput : IDisposable
         _engine = engine;
         _logger = logger;
         _format = format with { SampleRate = (int)Math.Round(driver.SampleRate) };
-        OutputNames = Names(driverName, driver.OutputChannels);
+        ChannelNames = [.. Enumerable.Range(0, driver.OutputChannels)
+            .Select(c => c < driver.OutputChannelNames.Count ? driver.OutputChannelNames[c] : "")];
         driver.ResetRequested += () => OnLost("the driver asked to be reset (its settings changed, or the interface went)");
         _lastPeriod = Stopwatch.GetTimestamp();
         _watchdog = new Timer(_ => Watch(), null, Timeout.Infinite, Timeout.Infinite);
@@ -69,8 +69,10 @@ sealed class AsioOutput : IDisposable
 
     public string Driver { get; }
 
-    /// <summary>"ASIO: {driver} 1+2", "3+4"…: what tracks and the default output are routed to.</summary>
-    public IReadOnlyList<string> OutputNames { get; }
+    /// <summary>Its output channels' names, from channel 1, as the driver gives them ("" where it doesn't).</summary>
+    public IReadOnlyList<string> ChannelNames { get; }
+
+    public int Channels => ChannelNames.Count;
 
     public int SampleRate => _format.SampleRate;
 
@@ -81,23 +83,14 @@ sealed class AsioOutput : IDisposable
     /// <summary>Raised once (on a worker thread) when the interface stops, with why.</summary>
     public event Action<string>? Lost;
 
-    public static bool IsAsio(string? name) => name is not null && name.StartsWith(Prefix, StringComparison.Ordinal);
+    public static bool IsAsio(string? name) => AsioDestination.IsAsio(name);
 
-    public static IReadOnlyList<string> Names(string driver, int channels) =>
-    [
-        .. Enumerable.Range(0, (channels + 1) / 2).Select(pair => pair * 2 + 1 < channels
-            ? $"{Prefix}{driver} {pair * 2 + 1}+{pair * 2 + 2}"
-            : $"{Prefix}{driver} {pair * 2 + 1}"),
-    ];
-
-    /// <summary>One of its outputs as a device to play on (started); null if it isn't one of this driver's.</summary>
+    /// <summary>Channels of this driver as a device to play on (started); null if it doesn't name this driver's channels.</summary>
     public AsioChannelDevice? OpenDevice(string name)
     {
-        int index = -1;
-        for (int i = 0; i < OutputNames.Count; i++) if (OutputNames[i] == name) index = i;
-        if (index < 0 || _lost != 0) return null;
-        int first = index * 2;
-        var device = new AsioChannelDevice(this, _engine, _format, name, first, Math.Min(2, _driver.OutputChannels - first));
+        if (!AsioDestination.TryParse(name, out string driver, out int left, out int? right) || driver != Driver || _lost != 0) return null;
+        if (left > Channels || right > Channels || right == left) return null;
+        var device = new AsioChannelDevice(this, _engine, _format, name, left - 1, right - 1);
         lock (_lock) _devices = [.. _devices, device];
         device.Start();
         return device;
@@ -126,13 +119,13 @@ sealed class AsioOutput : IDisposable
             var pair = _pair.AsSpan(0, frames * 2);
             foreach (var device in _devices)
             {
-                if (!device.IsRunning || device.FirstChannel >= outputs.Length) continue;
+                if (!device.IsRunning || device.Left >= outputs.Length) continue;
                 pair.Clear();
                 device.MasterMixer.Process(pair, 2);
-                var left = _channels[device.FirstChannel];
-                if (device.ChannelCount == 2 && device.FirstChannel + 1 < outputs.Length)
+                var left = _channels[device.Left];
+                if (device.Right is { } r && r < outputs.Length)
                 {
-                    var right = _channels[device.FirstChannel + 1];
+                    var right = _channels[r];
                     for (int i = 0; i < frames; i++)
                     {
                         left[i] += pair[i * 2];

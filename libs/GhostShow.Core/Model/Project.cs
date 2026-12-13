@@ -12,6 +12,8 @@ namespace GhostShow.Core.Model;
 public sealed class Project
 {
     /// <summary>
+    /// 10: audio tracks play on one of the show's outputs (<see cref="AudioOutputs"/>), which each computer patches to its
+    /// hardware; before, a track named a device (see <see cref="Storage.LegacyAudioDevices"/>).
     /// 9: a serial command with a value (<c>BTN24=On</c>) is input "BTN24" with the value "On", so a trigger can tell
     /// active from rest; before, a trigger matched the whole command (see <see cref="Storage.LegacySerialTriggers"/>).
     /// Triggers also say how they behave while held, at rest and when set off again, and timelines can have them.
@@ -25,7 +27,7 @@ public sealed class Project
     /// 3: universes numbered from 1, like consoles and sACN (earlier versions started at 0; loading shifts them up).
     /// 2: fixtures added, output hardware moved to machine settings. 1: the timeline prototype.
     /// </summary>
-    public const int CurrentSchemaVersion = 9;
+    public const int CurrentSchemaVersion = 10;
 
     /// <summary>Universe numbers run 1-63999: sACN's range, the widest of the protocols GhostShow will speak.</summary>
     public const int FirstUniverse = 1, LastUniverse = 63999;
@@ -41,6 +43,13 @@ public sealed class Project
 
     /// <summary>The devices the show listens to, in order (see <see cref="Inputs.InputDevice"/>); the keyboard isn't listed.</summary>
     public List<Inputs.InputDevice> Inputs { get; set; } = [];
+
+    /// <summary>
+    /// Where the show's sound goes, by name ("Lobby", "Graveyard"): audio tracks pick one, and each computer patches each
+    /// to its hardware (<see cref="Storage.AudioSettings.Patches"/>). Main isn't listed: every track that doesn't pick
+    /// another plays on it.
+    /// </summary>
+    public List<AudioOutput> AudioOutputs { get; set; } = [];
 
     /// <summary>
     /// The show's sequences, in every folder; a new show has one, "Main", with a lighting and an audio track.

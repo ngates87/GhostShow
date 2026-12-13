@@ -146,7 +146,8 @@ tried in Chromium against the desktop.
      out (it has its own).
    - The page watches the sound only while its Audio screen is open (`watchAudio`): reading the sound files' lengths is
      work for the show computer, done once a second while a screen shows them.
-   - `chooseAudioDevice` is editor-only; `setVolume` isn't (turning it down is running the show).
+   - `chooseAudioDevice` is editor-only; `setVolume` isn't (turning it down is running the show). (Since replaced by
+     the patch panel's `patchOutput` and `setTrim`, also editor-only: docs/plan-audio-outputs.md.)
 7. **Diagnostics and Home.**
    - **Diagnostics (done 2026-11-20).** The browser shows the desktop's `DiagnosticsView` on
      the shared `DiagnosticsViewModel`. `IDiagnostics` (in Core) gives the show computer's report in words: output

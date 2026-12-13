@@ -181,11 +181,12 @@ From help: Serial/UDP Port Input/Output, Setup Serial Port, Serial Input Command
   `\\.\COM5`), followed by each `CSerialInputCommand` ([len]command `BTN24`, bytes, and a level range to 100.0). Buttons
   take it as "Trigger cue on external source", with a threshold.
 - **Auto play on project load** is VenueMagic's answer to starting the show without a key.
-- **ASIO** (2026-12-11): one driver at a time, picked on the Audio screen, as in VenueMagic. Rather than a left and a
-  right channel per track, its channels are outputs in pairs ("ASIO: driver 1+2", "3+4"…) that any track or the default
-  output can pick, and the track's Side (both of the file's channels mixed into one side, like Mix R+L) picks one channel
-  of a pair. That reaches every channel without a new kind of track setting; a stereo pair split across two odd channels
-  (2 and 5, say) isn't possible. The interface keeps its own sample rate (a Dante network or another program may depend
-  on it) and files are converted to it, so there's no sample-rate setting.
+- **Audio outputs and ASIO** (2026-12-11/12, docs/plan-audio-outputs.md): as in VenueMagic, the show has named audio
+  outputs and each track picks one. Unlike VenueMagic, where an output plays (a sound card, or a left and a right
+  channel of the ASIO interface, or one channel) is each computer's patch, not the show's, so a show moves to another
+  computer by repatching it once there, and every track follows. Each output has a trim. The track keeps its Side
+  (Stereo, Left, Right; one side mixes both of the file's channels into it, like Mix R+L). One ASIO driver at a time,
+  as in VenueMagic. The interface keeps its own sample rate (a Dante network or another program may depend on it) and
+  files are converted to it, so there's no sample-rate setting. There's no "add a card's outputs in one go" yet.
 - **Worth considering later:** foreground-style queueing and crossfading for timelines that replace one another, the cue list's pause/resume/stop-all triggers, a per-start master volume and lamp level, trigger probability
   and delay, random or shuffled multi-events, an event status view, and a schedule.

@@ -47,7 +47,7 @@ public sealed partial class RemoteServerTests : IAsyncLifetime
         public string? Blackout() => Did("blackout");
         public string? PressButton(Guid buttonId) => Did($"press {buttonId}");
         public string? Open(Guid timelineId) => Did($"open {timelineId}");
-        public string? TestSound(string? device, AudioSide side) => Did($"testSound {device}");
+        public string? TestSound(Guid? output, AudioSide side) => Did($"testSound {output} {side}".Trim());
         public Task<string?> SaveAsync() => Task.FromResult(Did("save"));
         public IReadOnlyList<string> SavedShows() => ["Haunt 2026", "Test show"];
         public Task<string?> NewShowAsync(bool discardUnsaved) => Task.FromResult(Did($"new {discardUnsaved}"));
@@ -127,13 +127,15 @@ public sealed partial class RemoteServerTests : IAsyncLifetime
         public AudioSetupState State { get; private set; } = AudioSetupState.Empty with { Status = "Open: Speakers · 0 playing" };
         public event Action? Changed;
 
-        public Task<string?> ChooseDeviceAsync(string? device)
+        public Task<string?> PatchAsync(Guid output, string? destination)
         {
-            Calls.Add($"device {device}");
-            State = State with { Device = device };
+            Calls.Add($"patch {output} {destination}");
+            State = State with { Outputs = [new OutputPatchState(output, "Lobby", destination, 1, "", "Connected · 0 playing", false)] };
             Changed?.Invoke();
             return Task.FromResult<string?>(null);
         }
+
+        public void SetTrim(Guid output, double trim) => Calls.Add($"trim {output} {trim}");
 
         public Task<string?> ChooseAsioAsync(string? driver)
         {
@@ -145,7 +147,7 @@ public sealed partial class RemoteServerTests : IAsyncLifetime
 
         public void SetVolume(double volume) => Calls.Add($"volume {volume}");
 
-        public string? TestSound(string? device) => null;
+        public string? TestSound(Guid output) => null;
     }
 
     /// <summary>The show computer measuring itself, for the server: a report the test sets.</summary>
@@ -540,12 +542,17 @@ public sealed partial class RemoteServerTests : IAsyncLifetime
         Assert.Equal("Open: Speakers · 0 playing", ShowJson.FromNode<AudioSetupState>(audio["state"]!)!.Status);
         Assert.Single(_host.Audio.Watching);   // the show computer keeps it up to date
 
-        await SendAsync(socket, new { action = "chooseAudioDevice", device = "USB Interface" });
-        Assert.Equal("USB Interface", ShowJson.FromNode<AudioSetupState>((await NextAsync(socket, "audioSetup"))["state"]!)!.Device);
+        var lobby = Guid.NewGuid();
+        await SendAsync(socket, new { action = "patchOutput", output = lobby.ToString(), destination = "ASIO: Dante Virtual Soundcard 5+6" });
+        var patched = Assert.Single(ShowJson.FromNode<AudioSetupState>((await NextAsync(socket, "audioSetup"))["state"]!)!.Outputs);
+        Assert.Equal((lobby, "ASIO: Dante Virtual Soundcard 5+6"), (patched.Output, patched.Destination));
         await SendAsync(socket, new { action = "chooseAsio", driver = "Dante Virtual Soundcard" });
         Assert.Equal("Dante Virtual Soundcard", ShowJson.FromNode<AudioSetupState>((await NextAsync(socket, "audioSetup"))["state"]!)!.AsioDriver);
+        Assert.True((await CommandAsync(socket, new { action = "setTrim", output = lobby.ToString(), trim = 0.8 }))["ok"]!.GetValue<bool>());
+        Assert.True((await CommandAsync(socket, new { action = "setTrim", trim = 0.9 }))["ok"]!.GetValue<bool>());   // no output: Main
         Assert.True((await CommandAsync(socket, new { action = "setVolume", volume = 0.5 }))["ok"]!.GetValue<bool>());
-        Assert.Equal(["device USB Interface", "asio Dante Virtual Soundcard", "volume 0.5"], _host.Audio.Calls);
+        Assert.Equal([$"patch {lobby} ASIO: Dante Virtual Soundcard 5+6", "asio Dante Virtual Soundcard", $"trim {lobby} 0.8",
+                      $"trim {Guid.Empty} 0.9", "volume 0.5"], _host.Audio.Calls);
 
         Assert.True((await CommandAsync(socket, new { action = "watchAudio", on = false }))["ok"]!.GetValue<bool>());
         Assert.Empty(_host.Audio.Watching);
@@ -571,13 +578,14 @@ public sealed partial class RemoteServerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task An_operator_can_set_the_volume_but_not_change_the_output()
+    public async Task An_operator_can_set_the_volume_but_not_change_the_patch()
     {
         using var socket = await ConnectAsync(await PairAsync("Door phone", "operator"));
         await NextAsync(socket, "hello");
 
         Assert.True((await CommandAsync(socket, new { action = "setVolume", volume = 0.2 }))["ok"]!.GetValue<bool>());   // running the show
-        Assert.Contains("operator", (await CommandAsync(socket, new { action = "chooseAudioDevice", device = "USB Interface" }))["error"]!.GetValue<string>());
+        Assert.Contains("operator", (await CommandAsync(socket, new { action = "patchOutput", destination = "USB Interface" }))["error"]!.GetValue<string>());
+        Assert.Contains("operator", (await CommandAsync(socket, new { action = "setTrim", trim = 0.5 }))["error"]!.GetValue<string>());
         Assert.Contains("operator", (await CommandAsync(socket, new { action = "chooseAsio", driver = "Dante Virtual Soundcard" }))["error"]!.GetValue<string>());
         Assert.Equal(["volume 0.2"], _host.Audio.Calls);
     }
@@ -727,8 +735,10 @@ public sealed partial class RemoteServerTests : IAsyncLifetime
         var devices = await NextAsync(socket, "audioDevices");
         Assert.Equal(3, devices["devices"]!.AsArray().Count);
 
-        await CommandAsync(socket, new { action = "testSound", device = "USB Interface" });
-        Assert.Equal(["testSound USB Interface"], _host.Commands.Calls);
+        var lobby = Guid.NewGuid();
+        await CommandAsync(socket, new { action = "testSound", output = lobby.ToString(), side = "Left" });
+        await CommandAsync(socket, new { action = "testSound" });   // Main
+        Assert.Equal([$"testSound {lobby} Left", "testSound  Stereo"], _host.Commands.Calls);
     }
 
     // ---- editing from a device ----

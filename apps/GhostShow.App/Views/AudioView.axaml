@@ -8,29 +8,71 @@
     <StackPanel Margin="0,16" Spacing="12" MaxWidth="860" HorizontalAlignment="Left">
       <StackPanel Orientation="Horizontal" Spacing="7">
         <PathIcon Data="{StaticResource Icon.Volume}" Width="18" Height="18" />
-        <TextBlock Text="Default output" Classes="heading" />
+        <TextBlock Text="Outputs" Classes="heading" />
       </StackPanel>
       <Border Classes="card">
         <StackPanel Spacing="10">
           <TextBlock TextWrapping="Wrap" Opacity="0.75"
-                     Text="Where show audio plays on this computer, unless its track picks another output (Output device in the track's properties: ⚙ on an audio track). Like DMX adapters, this is saved with this computer's settings, not in the show." />
-          <Grid ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,10,Auto,10,Auto">
-            <TextBlock Text="Device" VerticalAlignment="Center" />
-            <ComboBox Grid.Column="1" ItemsSource="{Binding Devices}" SelectedItem="{Binding SelectedDevice}" HorizontalAlignment="Stretch" />
-            <Button Grid.Column="2" Content="Refresh list" Command="{Binding RefreshDevicesCommand}" Margin="8,0,0,0" />
+                     Text="The show's audio outputs, and where each plays on this computer. Audio tracks pick an output by name (Output in the track's properties: ⚙ on an audio track); patch the output to a sound card or ASIO channels here, and every track on it follows. The outputs are saved in the show; where they're patched, their trims and the master volume are saved with this computer's settings, like DMX adapters, so on another computer you patch them once there. An output that isn't patched, or whose device isn't connected, plays on Main." />
+          <Grid ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,10,Auto">
+            <TextBlock Text="Master volume" VerticalAlignment="Center" />
+            <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding VolumePercent}" />
+            <TextBlock Grid.Column="2" Text="{Binding VolumePercent, StringFormat='{}{0:0} %'}" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="50" />
 
-            <TextBlock Grid.Row="2" Text="Master volume" VerticalAlignment="Center" />
-            <Slider Grid.Row="2" Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding VolumePercent}" />
-            <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding VolumePercent, StringFormat='{}{0:0} %'}" VerticalAlignment="Center" Margin="8,0,0,0" MinWidth="50" />
-
-            <TextBlock Grid.Row="4" Text="Status" VerticalAlignment="Center" />
-            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding StatusLabel}" VerticalAlignment="Center"
+            <TextBlock Grid.Row="2" Text="Sound" VerticalAlignment="Center" />
+            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding StatusLabel}" VerticalAlignment="Center" TextWrapping="Wrap"
                        Classes.fault="{Binding IsFaulted}" />
-            <Button Grid.Row="4" Grid.Column="2" Content="Test sound" Command="{Binding TestSoundCommand}" Margin="8,0,0,0"
-                    ToolTip.Tip="Plays a short tone at the master volume" />
+            <Button Grid.Row="2" Grid.Column="2" Content="Refresh list" Command="{Binding RefreshDevicesCommand}" Margin="8,0,0,0"
+                    ToolTip.Tip="Look for sound cards again (after plugging in a USB interface)" />
           </Grid>
           <TextBlock Text="{Binding LastError}" Classes="fault" TextWrapping="Wrap"
                      IsVisible="{Binding LastError, Converter={x:Static ObjectConverters.IsNotNull}}" />
+
+          <ItemsControl ItemsSource="{Binding Outputs}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:AudioOutputRow">
+                <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" Padding="0,10,0,4">
+                  <Grid ColumnDefinitions="170,*,Auto" RowDefinitions="Auto,Auto,Auto">
+                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center" IsVisible="{Binding IsMain}"
+                               ToolTip.Tip="Audio tracks play here unless they pick another output" />
+                    <TextBox Text="{Binding Name}" IsVisible="{Binding !IsMain}"
+                             ToolTip.Tip="What the show's tracks call it, e.g. Lobby, Effects, Stage left. Click to rename." />
+                    <ComboBox Grid.Column="1" ItemsSource="{Binding Destinations}" SelectedItem="{Binding SelectedDestination}"
+                              HorizontalAlignment="Stretch" Margin="8,0,0,0" ToolTip.Tip="Where it plays on this computer" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="8,0,0,0">
+                      <Button Content="Test" Command="{Binding TestCommand}" ToolTip.Tip="Play a short tone on it, at its trim and the master volume" />
+                      <Button Content="Remove" Command="{Binding RemoveCommand}" IsVisible="{Binding !IsMain}"
+                              ToolTip.Tip="Remove it from the show. Its tracks play on Main (Undo puts it back)." />
+                    </StackPanel>
+
+                    <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="8,8,0,0" IsVisible="{Binding IsAsio}">
+                      <TextBlock Text="Left" VerticalAlignment="Center" />
+                      <ComboBox ItemsSource="{Binding LeftChannels}" SelectedItem="{Binding SelectedLeft}" MinWidth="150"
+                                ToolTip.Tip="The interface's output channel for the left (or the only) side" />
+                      <TextBlock Text="Right" VerticalAlignment="Center" Margin="8,0,0,0" />
+                      <ComboBox ItemsSource="{Binding RightChannels}" SelectedItem="{Binding SelectedRight}" MinWidth="150"
+                                ToolTip.Tip="The channel for the right side; None: mono, on the left channel only" />
+                    </StackPanel>
+
+                    <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="Auto,160,50,*" Margin="8,8,0,0">
+                      <TextBlock Text="Trim" VerticalAlignment="Center" Margin="0,0,8,0" />
+                      <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding TrimPercent}"
+                              ToolTip.Tip="This output's level, under the master volume" />
+                      <TextBlock Grid.Column="2" Text="{Binding TrimPercent, StringFormat='{}{0:0} %'}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                      <StackPanel Grid.Column="3" Margin="8,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Classes.fault="{Binding IsFaulted}" />
+                        <TextBlock Text="{Binding UsedByLabel}" Opacity="0.7" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding UsedByLabel}" />
+                      </StackPanel>
+                    </Grid>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button Content="Add output" Command="{Binding AddOutputCommand}"
+                    ToolTip.Tip="Another output for tracks to play on (Lobby, Effects…), patched where you like on each computer" />
+          </StackPanel>
           <TextBlock Text="{Binding Message}" TextWrapping="Wrap" Opacity="0.8"
                      IsVisible="{Binding Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
         </StackPanel>
@@ -43,7 +85,7 @@
       <Border Classes="card">
         <StackPanel Spacing="10">
           <TextBlock TextWrapping="Wrap" Opacity="0.75"
-                     Text="Pro audio interfaces (Dante, RME, MOTU and the like) often only show up through their ASIO driver. Pick it here: its outputs join the Device lists above and on each audio track, in pairs (ASIO: driver 1+2, 3+4…); a track's Side picks one channel of its pair. One ASIO driver at a time, saved with this computer's settings. Sounds play at the interface's own sample rate." />
+                     Text="Pro audio interfaces (Dante, RME, MOTU and the like) often only show up through their ASIO driver. Pick it here, then patch outputs above to it and pick their left and right channels (any two, or one for mono). One ASIO driver at a time, saved with this computer's settings. Sounds play at the interface's own sample rate." />
           <TextBlock Text="No ASIO drivers are installed on the show computer. Install your interface's driver (from its maker), then open this screen again."
                      TextWrapping="Wrap" Opacity="0.7" IsVisible="{Binding NoAsioDrivers}" />
           <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,10,Auto" IsVisible="{Binding !NoAsioDrivers}">
@@ -55,32 +97,6 @@
             <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding AsioStatus}" TextWrapping="Wrap" VerticalAlignment="Center"
                        Classes.fault="{Binding AsioFaulted}" />
           </Grid>
-        </StackPanel>
-      </Border>
-
-      <StackPanel Orientation="Horizontal" Spacing="7">
-        <PathIcon Data="{StaticResource Icon.Link}" Width="18" Height="18" />
-        <TextBlock Text="Track outputs" Classes="heading" />
-      </StackPanel>
-      <Border Classes="card">
-        <StackPanel Spacing="4">
-          <TextBlock TextWrapping="Wrap" Opacity="0.7" IsVisible="{Binding !RoutedOutputs.Count}"
-                     Text="Every audio track plays on the default output. To send a track somewhere else (another sound card, a USB interface), pick its Output device in the track's properties (⚙ on the track, or right-click → Properties…)." />
-          <Grid ColumnDefinitions="2*,2*,2*,Auto" Opacity="0.7" IsVisible="{Binding !!RoutedOutputs.Count}">
-            <TextBlock Text="Device" /><TextBlock Grid.Column="1" Text="Tracks" /><TextBlock Grid.Column="2" Text="Status" />
-          </Grid>
-          <ItemsControl ItemsSource="{Binding RoutedOutputs}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="vm:RoutedOutputRow">
-                <Grid ColumnDefinitions="2*,2*,2*,Auto" Margin="0,2">
-                  <TextBlock Text="{Binding Device}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Device}" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="1" Text="{Binding UsedBy}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding UsedBy}" VerticalAlignment="Center" />
-                  <TextBlock Grid.Column="2" Text="{Binding Status}" TextWrapping="Wrap" Classes.fault="{Binding Missing}" VerticalAlignment="Center" />
-                  <Button Grid.Column="3" Content="Test" Command="{Binding TestCommand}" Margin="8,0,0,0" ToolTip.Tip="Play a short tone on this output" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
         </StackPanel>
       </Border>
 

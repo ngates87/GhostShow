@@ -62,7 +62,7 @@ public class ShowPlayerAudioTests : IDisposable
     }
 
     [Fact]
-    public void Changing_a_tracks_output_moves_its_playing_sound_to_the_new_device()
+    public void Changing_a_tracks_output_moves_its_playing_sound_to_the_new_output()
     {
         var sound = Sound("thunder.wav", start: 0, length: 10);
         var track = new TimelineTrack { Kind = TrackKind.Audio, Events = [sound] };
@@ -71,7 +71,7 @@ public class ShowPlayerAudioTests : IDisposable
         _player.Tick();
         After(2);
 
-        track.AudioDevice = "Graveyard speakers";
+        track.AudioOutput = Guid.NewGuid();   // the graveyard's speakers
         _player.Load(Compile(Timeline(track), Context(showFolder: _dir.Path)));
         After(0.01);
 

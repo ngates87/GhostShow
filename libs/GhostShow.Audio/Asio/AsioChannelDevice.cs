@@ -6,28 +6,28 @@ using SoundFlow.Structs;
 namespace GhostShow.Audio.Asio;
 
 /// <summary>
-/// One output of the ASIO interface (a pair of channels, or a lone last one) as a SoundFlow playback device: sounds are
-/// added to its master mixer like on any sound card, and <see cref="AsioOutput"/> plays the mix into its channels.
+/// Some of the ASIO interface's channels (a left and a right, or one) as a SoundFlow playback device: sounds are added to
+/// its master mixer like on any sound card, and <see cref="AsioOutput"/> plays the mix into its channels.
 /// </summary>
 sealed class AsioChannelDevice : AudioPlaybackDevice
 {
     readonly AsioOutput _output;
 
-    public AsioChannelDevice(AsioOutput output, AudioEngine engine, AudioFormat format, string name, int firstChannel, int channelCount)
+    public AsioChannelDevice(AsioOutput output, AudioEngine engine, AudioFormat format, string name, int left, int? right)
         : base(engine, format, new AsioDeviceConfig())
     {
         _output = output;
-        FirstChannel = firstChannel;
-        ChannelCount = channelCount;
+        Left = left;
+        Right = right;
         Info = new DeviceInfo { Name = name };
         Capability = Capability.Playback;
     }
 
-    /// <summary>Its first channel, from 0.</summary>
-    public int FirstChannel { get; }
+    /// <summary>The channel its left side plays on, from 0.</summary>
+    public int Left { get; }
 
-    /// <summary>2, or 1 for a lone last channel (both sides of the mix go into it).</summary>
-    public int ChannelCount { get; }
+    /// <summary>The channel its right side plays on, from 0; null for one channel (both sides of the mix go into it).</summary>
+    public int? Right { get; }
 
     public override void Start() => IsRunning = true;
 
