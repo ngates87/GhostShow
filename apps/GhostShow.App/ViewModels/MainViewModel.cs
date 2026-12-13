@@ -47,8 +47,11 @@ public sealed partial class MainViewModel : ShellViewModel
     readonly RemoteShow? _window;   // the window's own connection, when it works the show over it
     readonly CancellationTokenSource _windowStop = new();
 
-    /// <summary>Whether the window works the show over the connection, as a device does (GHOSTSHOW_WINDOW=connected; docs/plan-remote.md, step 5).</summary>
-    public static bool OverTheConnectionRequested => Environment.GetEnvironmentVariable("GHOSTSHOW_WINDOW") == "connected";
+    /// <summary>
+    /// Whether the window works the show over its connection, as a device does (docs/plan-remote.md, step 5): it does,
+    /// unless GHOSTSHOW_WINDOW=direct asks for the old direct path, kept until step 7 deletes it.
+    /// </summary>
+    public static bool OverTheConnection => Environment.GetEnvironmentVariable("GHOSTSHOW_WINDOW") != "direct";
 
     /// <param name="overTheConnection">
     /// The screens work a copy of the show kept in step over the window's own connection to the server, as a device's

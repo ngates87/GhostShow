@@ -388,6 +388,11 @@ Small steps; each one leaves the app working.
          - the tests' way of working: an undo is the server's, and the test looked before it came back (4 tests).
            `rig.RoundTrip()` waits for it with the new `ping` command, answered after everything sent before it;
            clicks, drags and keys wait for it themselves.
+      6. **The switch flipped (2026-12-13):** the window works the show over its connection by default (the app and
+         the UI tests); `GHOSTSHOW_WINDOW=direct` brings back the direct path until step 7 deletes it. All 306 UI
+         tests pass both ways. Still to do: the UI load test before and after (see
+         [Performance checks](#performance-checks)), on the real window. It starts with this computer's settings (its
+         DMX outputs, and its ASIO driver if one is chosen), so it waits for someone at the show computer.
 6. **Move the other screens, one at a time** (proposed 2026-11-07 to be done through one shared main view, ahead of
    steps 4 and 5: [plan-shared-view.md](plan-shared-view.md)):
    - Audio, with its settings as commands to the show computer;

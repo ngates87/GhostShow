@@ -64,9 +64,10 @@ sealed class WindowRig : IDisposable
                                        new PlaybackLoop(Manager, NullLogger.Instance), Audio, settings ?? new MachineSettings(),
                                        new AppPaths(_config), new RecentEventsLog(), _probe, UiShowThread.Instance, new NoAdapters(), serialInputs);
         Window = new MainWindow { Width = 1400, Height = 820 };
-        // GHOSTSHOW_WINDOW=connected runs every UI test with the window over its connection (docs/plan-remote.md, step 5).
+        // The window works the show over its connection, as the app's does; GHOSTSHOW_WINDOW=direct runs every UI test
+        // on the old direct path (docs/plan-remote.md, step 5).
         ViewModel = new MainViewModel(services, Window.StorageProvider, new Dialogs.SaveChangesDialogPrompt(Window), NullLogger<MainViewModel>.Instance,
-                                      MainViewModel.OverTheConnectionRequested);
+                                      MainViewModel.OverTheConnection);
         Window.DataContext = ViewModel;
         Window.Show();
         var start = ViewModel.StartAsync(null);
@@ -89,8 +90,8 @@ sealed class WindowRig : IDisposable
     public TimelineTrack Lighting => Shown.Project.Timelines[0].Tracks[0];
 
     /// <summary>
-    /// The show the screens work on: the server's (<see cref="Session"/>), or with GHOSTSHOW_WINDOW=connected the
-    /// window's copy of it, kept in step over its connection.
+    /// The show the screens work on: the window's copy of the server's (<see cref="Session"/>), kept in step over its
+    /// connection; or with GHOSTSHOW_WINDOW=direct, the server's itself.
     /// </summary>
     public ShowSession Shown => ViewModel.ScreenSession;
 

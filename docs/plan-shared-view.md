@@ -179,7 +179,8 @@ Approved 2026-11-07:
 3. **The order of steps 4-7:** buttons and triggers first, because they're the newest gap and the trigger work goes on
    from there, then Inputs, Audio, and Diagnostics with Home.
 4. **The desktop keeps its direct path** until plan-remote's step 5 is tried: it's what the UI tests run on, and it
-   can't break the show computer's own screens.
+   can't break the show computer's own screens. (Step 5 is done: since 2026-12-13 the window works over its
+   connection by default, and the direct path is only `GHOSTSHOW_WINDOW=direct`, until step 7.)
 
 ## Risks
 
