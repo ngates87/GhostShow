@@ -76,7 +76,7 @@ IEnumerable<string> BrowserAppSources()
 }
 
 string PublishedBrowserApp() =>
-    Path.Combine(root, "apps", "GhostShow.Browser", "bin", "Release", "net10.0-browser", "publish", "wwwroot");
+    Path.Combine(root, "apps", "GhostShow.Browser", "bin", "Release", "net11.0-browser", "publish", "wwwroot");
 
 // The same build as apps/GhostShow.Browser/publish.sh, which can't be used here because Windows has no bash.
 int BuildBrowserApp()

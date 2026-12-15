@@ -73,7 +73,7 @@ if (result != 0) return result;
 // Debug symbols for Skia and HarfBuzz: 100 MB, and only useful for debugging those libraries.
 foreach (string symbols in Directory.GetFiles(appFolder, "lib*.pdb")) File.Delete(symbols);
 // RemoteViewModel.FindBrowserApp looks for this folder next to the program.
-CopyFolder(Path.Combine(root, "apps", "GhostShow.Browser", "bin", "Release", "net10.0-browser", "publish", "wwwroot"),
+CopyFolder(Path.Combine(root, "apps", "GhostShow.Browser", "bin", "Release", "net11.0-browser", "publish", "wwwroot"),
     Path.Combine(appFolder, "browser-app"));
 
 if (!File.Exists(vcRedist))

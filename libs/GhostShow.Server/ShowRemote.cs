@@ -138,7 +138,7 @@ public sealed class ShowRemote : IAsyncDisposable
     /// The browser build of the app (GhostShow.Browser, published), served at /app/: the folder in
     /// GHOSTSHOW_BROWSER_APP if that's set, the browser-app folder next to the program in an installed copy (see
     /// installer/build.cs), or else the one published in this source tree
-    /// (apps/GhostShow.Browser/bin/Release/net10.0-browser/publish/wwwroot), found by looking up from where the program
+    /// (apps/GhostShow.Browser/bin/Release/net11.0-browser/publish/wwwroot), found by looking up from where the program
     /// runs. Null if there's none: then only the simple remote page is served.
     /// </summary>
     public static string? FindBrowserApp()
@@ -148,7 +148,7 @@ public sealed class ShowRemote : IAsyncDisposable
         if (File.Exists(Path.Combine(installed, "index.html"))) return installed;
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
         {
-            var published = Path.Combine(folder.FullName, "GhostShow.Browser", "bin", "Release", "net10.0-browser", "publish", "wwwroot");
+            var published = Path.Combine(folder.FullName, "GhostShow.Browser", "bin", "Release", "net11.0-browser", "publish", "wwwroot");
             if (File.Exists(Path.Combine(published, "index.html"))) return published;
         }
         return null;

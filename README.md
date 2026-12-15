@@ -1,7 +1,7 @@
 # GhostShow
 
 Open-source, cross-platform show control for haunted houses: DMX lighting (fixtures, patching, manual control) and
-audio, played together from timelines. Built with C# / .NET 10 (LTS), Avalonia and SoundFlow.
+audio, played together from timelines. Built with C# / .NET 11, Avalonia and SoundFlow.
 
 ## Folders
 
@@ -15,7 +15,7 @@ audio, played together from timelines. Built with C# / .NET 10 (LTS), Avalonia a
 
 ## Build, test, run
 
-Requires the .NET 10 SDK. Node.js 20.19 or newer builds the web remote's page (without it the build still works,
+Requires the .NET 11 SDK. Node.js 20.19 or newer builds the web remote's page (without it the build still works,
 and the page says it wasn't built).
 
     dotnet run dev.cs                                         # build everything, then start the desktop app

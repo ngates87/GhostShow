@@ -7,7 +7,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build everything",
-      "program": "${workspaceFolder}/apps/GhostShow.App/bin/Debug/net10.0/ghostshow-app.dll",
+      "program": "${workspaceFolder}/apps/GhostShow.App/bin/Debug/net11.0/ghostshow-app.dll",
       "cwd": "${workspaceFolder}",
       "console": "internalConsole"
     },
@@ -18,7 +18,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "build everything but the full app",
-      "program": "${workspaceFolder}/apps/GhostShow.App/bin/Debug/net10.0/ghostshow-app.dll",
+      "program": "${workspaceFolder}/apps/GhostShow.App/bin/Debug/net11.0/ghostshow-app.dll",
       "cwd": "${workspaceFolder}",
       "console": "internalConsole"
     }

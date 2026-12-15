@@ -421,7 +421,7 @@ moving-light effects, VS-style docking.
 1. Build it: `apps/GhostShow.Browser/publish.sh` (about 5 minutes). It needs the WebAssembly tools ("wasm-tools"), which are
    in the private SDK in `~/.dotnet`; the system SDK is Ubuntu's build, owned by root. That's also why it isn't in
    `GhostShow.slnx`.
-2. Start the app with `GHOSTSHOW_BROWSER_APP=<repo>/apps/GhostShow.Browser/bin/Release/net10.0-browser/publish/wwwroot`.
+2. Start the app with `GHOSTSHOW_BROWSER_APP=<repo>/apps/GhostShow.Browser/bin/Release/net11.0-browser/publish/wwwroot`.
 3. Switch Remote Access on.
 4. On the laptop, pair at `http://<address>:7700/`, then open `http://<address>:7700/app/`.
 

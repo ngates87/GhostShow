@@ -14,4 +14,4 @@ rm -rf bin/Release obj/Release
 DOTNET_ROOT="$HOME/.dotnet" "$HOME/.dotnet/dotnet" publish -c Release -p:RunAOTCompilation=true
 
 echo
-echo "Built: $PWD/bin/Release/net10.0-browser/publish/wwwroot"
+echo "Built: $PWD/bin/Release/net11.0-browser/publish/wwwroot"
