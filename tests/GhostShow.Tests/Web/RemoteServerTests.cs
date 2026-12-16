@@ -340,6 +340,9 @@ public sealed partial class RemoteServerTests : IAsyncLifetime
         var hello = await NextAsync(socket, "hello");
         Assert.Equal(("Nate's iPad", "operator"), (hello["device"]!["name"]!.GetValue<string>(), hello["device"]!["role"]!.GetValue<string>()));
         Assert.Equal("Haunt 2026", hello["show"]!["name"]!.GetValue<string>());
+        // What the full app must be built from to match: a page built from other sources warns.
+        Assert.Equal(BrowserAppSources.Fingerprint, hello["appSources"]!.GetValue<string>());
+        Assert.Matches("^[0-9a-f]{16}$", BrowserAppSources.Fingerprint);
     }
 
     [Fact]

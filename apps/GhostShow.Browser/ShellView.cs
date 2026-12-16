@@ -21,7 +21,7 @@ sealed class ShellView : Border
     static readonly IReadOnlyList<FixtureProfile> BuiltInProfiles = FixtureProfileLoader.LoadBuiltIn();
 
     readonly TextBlock _message = new() { Foreground = Brushes.Gray, FontSize = 18, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(24) };
-    readonly RemoteShow _show = new(BrowserPage.Endpoint(), BuiltInProfiles);
+    readonly RemoteShow _show = new(BrowserPage.Endpoint(), BuiltInProfiles) { BuiltFrom = BrowserAppSources.Fingerprint };
     readonly ConnectedShellViewModel _shell;
     bool _shown;
 

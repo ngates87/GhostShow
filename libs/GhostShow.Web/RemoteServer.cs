@@ -590,6 +590,7 @@ public sealed partial class RemoteServer : IAsyncDisposable
             ["library"] = LibraryJson(),
             ["audioDevices"] = AudioDevicesJson(),
             ["fullApp"] = BrowserAppFolder is not null,   // the full app is served at /app/
+            ["appSources"] = BrowserAppSources.Fingerprint,   // what the full app must be built from to match this
         }.ToJsonString();
     }
 

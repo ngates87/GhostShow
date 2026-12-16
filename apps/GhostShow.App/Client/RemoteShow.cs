@@ -67,6 +67,16 @@ sealed class RemoteShow
     public ShowSession Session { get; }
     public RemoteLink Link { get; }
 
+    /// <summary>
+    /// What this was built from, if it can be built apart from the show computer (the browser build's fingerprint of
+    /// its sources): the show computer sends its own in "hello", and a page whose fingerprint doesn't match warns. Null
+    /// for the show computer's own window, which is the same program.
+    /// </summary>
+    public string? BuiltFrom { get; init; }
+
+    /// <summary>Whether the show computer was built from other sources than this (as its "hello" says).</summary>
+    public bool IsBuiltApart(JsonObject hello) => BuiltFrom is { } mine && hello["appSources"]?.GetValue<string>() != mine;
+
     /// <summary>Files sent to and fetched from the show computer, as a paired device.</summary>
     public RemoteFiles Files { get; }
 

@@ -112,7 +112,9 @@ Audio shows the show computer's devices and the files used by the show; its sett
   the internet), pairs devices (`POST /api/pair`), and keeps a WebSocket per device (`/api/live`) that sends:
   - `hello`: the device, and the whole show (`ShowDocument.Snapshot`), the fixture profiles its fixtures use
     (beyond the built-in ones) and the show computer's audio devices. Sent when it connects, and again when another
-    show is opened.
+    show is opened. With them, `appSources`: a fingerprint of the full app's sources as they were when the show
+    computer's GhostShow was built (`apps/GhostShow.Browser/BrowserAppSources.targets`). The full app is built with
+    its own and warns, for as long as it's open, when the two differ: its `/app/` wasn't rebuilt after a change.
   - `patch`: the fixtures and universes, with their profiles, whenever the patch is applied on the show computer.
   - `manual`: a universe's levels set by hand on the show computer (512 bytes, base64). Sent for every universe on
     connecting, then whenever one changes, at most 5 times a second. The full app reads them for Snapshot.

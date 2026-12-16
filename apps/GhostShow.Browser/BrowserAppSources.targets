@@ -1,0 +1,39 @@
+<Project>
+  <!--
+    A fingerprint of what the full app for browsers (GhostShow.Browser) is built from. The show computer's server
+    (GhostShow.Web) is built with one and sends it in "hello"; the page is built with one and compares the two. So a page
+    that wasn't rebuilt after a change (a plain dotnet build, or dev.cs with skip-browser, leaves /app/ as it was) says so
+    instead of quietly misreading the show. Imported by both projects: each gets an internal
+    BrowserAppSources.Fingerprint in $(BrowserAppSourcesNamespace).
+
+    The files are the ones dev.cs goes by (BrowserAppSources) to decide whether the page needs rebuilding: keep the two
+    lists in step. It goes by content, so committing or switching branches without changing a file changes nothing.
+  -->
+  <Target Name="FingerprintBrowserAppSources" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <_GhostShowRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..', '..'))</_GhostShowRoot>
+      <_GhostShowApp>$(_GhostShowRoot)apps\GhostShow.App\</_GhostShowApp>
+      <_BrowserAppSourcesList>$(IntermediateOutputPath)browser-app-sources.txt</_BrowserAppSourcesList>
+      <_BrowserAppSourcesCode>$(IntermediateOutputPath)BrowserAppSources.g.cs</_BrowserAppSourcesCode>
+    </PropertyGroup>
+    <ItemGroup>
+      <_BrowserAppSource Include="$(_GhostShowRoot)apps\GhostShow.Browser\**;$(_GhostShowRoot)libs\GhostShow.Core\**;$(_GhostShowApp)ViewModels\**;$(_GhostShowApp)Views\**;$(_GhostShowApp)Controls\**;$(_GhostShowApp)Client\**;$(_GhostShowApp)Assets\**;$(_GhostShowApp)Icons.axaml;$(_GhostShowApp)Styles.axaml"
+                         Exclude="$(_GhostShowRoot)**\bin\**;$(_GhostShowRoot)**\obj\**" />
+    </ItemGroup>
+    <GetFileHash Files="@(_BrowserAppSource)" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Items" ItemName="_BrowserAppSourceHash" />
+    </GetFileHash>
+    <!-- Each file's hash, in the order the folders are listed above: the same in both projects, on the same computer. -->
+    <WriteLinesToFile File="$(_BrowserAppSourcesList)" Lines="@(_BrowserAppSourceHash->'%(FileHash)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <GetFileHash Files="$(_BrowserAppSourcesList)" Algorithm="SHA256" HashEncoding="hex">
+      <Output TaskParameter="Hash" PropertyName="_BrowserAppFingerprint" />
+    </GetFileHash>
+    <!-- A property, not a constant: the value stays out of the reference assembly, so nothing that uses the project rebuilds for it. -->
+    <WriteLinesToFile File="$(_BrowserAppSourcesCode)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Lines="// Made by apps/GhostShow.Browser/BrowserAppSources.targets.;namespace $(BrowserAppSourcesNamespace)%3B;internal static class BrowserAppSources;{;    /// &lt;summary&gt;A fingerprint of the full app's sources, as they were when this was built.&lt;/summary&gt;;    public static string Fingerprint =&gt; &quot;$(_BrowserAppFingerprint.Substring(0, 16).ToLowerInvariant())&quot;%3B;}" />
+    <ItemGroup>
+      <Compile Include="$(_BrowserAppSourcesCode)" />
+      <FileWrites Include="$(_BrowserAppSourcesList);$(_BrowserAppSourcesCode)" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -26,6 +26,13 @@ public partial class ConnectedShellViewModel : ShellViewModel
     bool _unsaved;
     List<Guid> _openTabs = [];
     Guid? _showing;
+    IReadOnlyList<string> _serverWarnings = [];
+    string? _builtApart;
+
+    /// <summary>The warning a page gives when it isn't the build the show computer is (its /app/ wasn't rebuilt).</summary>
+    public const string BuiltApartWarning =
+        "This page wasn't built from the same GhostShow as the show computer, so parts of it may not work. Rebuild the " +
+        "full app on the show computer (dotnet run dev.cs), then reload this page.";
 
     /// <summary>A device's: it always has the show computer's show open.</summary>
     internal ConnectedShellViewModel(RemoteShow connection) : this(connection, connection.Services)
@@ -132,6 +139,8 @@ public partial class ConnectedShellViewModel : ShellViewModel
         Lighting.Fixtures.Sync();   // the same screen and selection, on the fresh copy
         Lighting.Outputs.Reload();
         ShowDevice(hello["device"]);
+        _builtApart = Connection.IsBuiltApart(hello) ? BuiltApartWarning : null;
+        ShowAllWarnings();
         OnPropertyChanged(nameof(Title));
         if (CurrentPage == Page.Home) ShowLibrary.Refresh();   // (the first time, Home was shown before the connection was up)
     }
@@ -140,7 +149,8 @@ public partial class ConnectedShellViewModel : ShellViewModel
     protected virtual void OnStatus(JsonObject status)
     {
         Playback.Tick();
-        ShowWarnings(status["warnings"]?.AsArray().Select(w => w?.GetValue<string>()).Where(w => !string.IsNullOrWhiteSpace(w)).Select(w => w!).ToList() ?? []);
+        _serverWarnings = status["warnings"]?.AsArray().Select(w => w?.GetValue<string>()).Where(w => !string.IsNullOrWhiteSpace(w)).Select(w => w!).ToList() ?? [];
+        ShowAllWarnings();
         if (status["load"] is JsonObject load)
             Status.Load.Show(new LoadReading(load["level"]?.GetValue<double>() ?? 0, load["tip"]?.GetValue<string>() ?? ""));
         bool unsaved = status["unsaved"]?.GetValue<bool>() == true;
@@ -155,6 +165,9 @@ public partial class ConnectedShellViewModel : ShellViewModel
         foreach (var timeline in Session.Project.Timelines) timeline.HasUnsavedChanges = false;
         Timeline.RefreshTitles();
     }
+
+    /// <summary>The show computer's warnings, and this page's own if it isn't the show computer's build.</summary>
+    void ShowAllWarnings() => ShowWarnings(_builtApart is null ? _serverWarnings : [.. _serverWarnings, _builtApart]);
 
     /// <summary>Whether the show has unsaved changes, as the status says (the show computer's window knows sooner).</summary>
     protected virtual void OnSaveState(bool unsaved)

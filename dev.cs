@@ -60,8 +60,10 @@ bool BrowserAppIsCurrent()
     return NewestFileTime(BrowserAppSources()) <= NewestFileTime(SourceFilesIn(published));
 }
 
-// What GhostShow.Browser.csproj compiles: itself, Core, and the desktop app's screens, which it shares as source. This
-// is a little more than it uses, since some of the desktop's screens stay out of the browser.
+// What GhostShow.Browser.csproj compiles: itself, Core, and the desktop app's screens and its connection to the show
+// computer (Client), which it shares as source. This is a little more than it uses, since some of the desktop's screens
+// stay out of the browser. apps/GhostShow.Browser/BrowserAppSources.targets fingerprints the same files, so a page
+// that wasn't rebuilt warns: keep the two lists in step.
 IEnumerable<string> BrowserAppSources()
 {
     string app = Path.Combine(root, "apps", "GhostShow.App");
@@ -70,6 +72,7 @@ IEnumerable<string> BrowserAppSources()
         .Concat(SourceFilesIn(Path.Combine(app, "ViewModels")))
         .Concat(SourceFilesIn(Path.Combine(app, "Views")))
         .Concat(SourceFilesIn(Path.Combine(app, "Controls")))
+        .Concat(SourceFilesIn(Path.Combine(app, "Client")))
         .Concat(SourceFilesIn(Path.Combine(app, "Assets")))
         .Append(Path.Combine(app, "Icons.axaml"))
         .Append(Path.Combine(app, "Styles.axaml"));

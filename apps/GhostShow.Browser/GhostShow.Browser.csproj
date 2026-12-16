@@ -52,6 +52,11 @@
     <AvaloniaXaml Include="$(AppDir)Styles.axaml" Link="Styles.axaml" />
     <AvaloniaResource Include="$(AppDir)Assets\**" LinkBase="Assets" />
   </ItemGroup>
+  <!-- A fingerprint of what this is built from: the page compares it with the show computer's (sent in "hello"). -->
+  <PropertyGroup>
+    <BrowserAppSourcesNamespace>GhostShow.Browser</BrowserAppSourcesNamespace>
+  </PropertyGroup>
+  <Import Project="BrowserAppSources.targets" />
   <ItemGroup>
     <StaticWebAssetFingerprintPattern Include="JS" Pattern="*.js" Expression="#[.{fingerprint}]!" />
   </ItemGroup>

@@ -224,7 +224,7 @@ with devices connected.
 - **Nothing in the repo tests the browser build.** It isn't in `GhostShow.slnx`, and the browser test scripts lived
   only in a scratch folder, which has already been wiped once.
 - **`/app/` can go stale.** `dotnet build` doesn't rebuild it, so after a protocol change the page can quietly be
-  older than the server.
+  older than the server. Since 2026-12-16 the page says so (step 3); `dev.cs` also missed changes to `Client/`.
 - **On Linux and macOS, only a developer can get the full app.** `FindBrowserApp` finds a publish in the source tree, or
   the `GHOSTSHOW_BROWSER_APP` folder. The Windows installer includes it in `browser-app` next to the program.
 
@@ -272,7 +272,12 @@ Small steps; each one leaves the app working.
    Moving a screen takes a change to its view models and a small interface: the pattern holds.
 3. **Browser tests in the repo** (Playwright, with their own small host), started alongside step 2 so that moved screens
    have a safety net. With them, a check that the page and the server are the same version, so a stale `/app/` says so.
-   Still open (2026-12-16): it needs the browser build, so the WebAssembly tools, on the computer that runs them.
+   The version check is done (2026-12-16): the server and the page are each built with a fingerprint of the page's
+   sources (`BrowserAppSources.targets`, the files `dev.cs` goes by, by content), the server sends its own in `hello`,
+   and a page whose own differs warns among the show computer's warnings for as long as it's open (`PageBuildTests`).
+   `dev.cs` didn't count the connection's code (`apps/GhostShow.App/Client`) as the page's, so a change there left
+   `/app/` as it was; it does now. The Playwright tests are still open: they need the browser build, so the
+   WebAssembly tools, on the computer that runs them.
 4. **Split out the server:** a project with the engine, DMX, audio, saving and the remote server, and no Avalonia. The
    desktop app hosts it in-process at first. `GhostShow.Cli` already runs the engine, DMX and audio with no window.
    Surveyed 2026-11-20, after the shared view: what the server needs still lives in the desktop's view models in five

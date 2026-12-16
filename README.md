@@ -26,6 +26,7 @@ and the page says it wasn't built).
 `dev.cs` works the same on Windows and Linux, and F5 in VS Code uses it too (with Microsoft's C# extension). Unlike a
 plain `dotnet build`, it also builds the full app for browsers (`/app/`), which needs .NET's WebAssembly tools. It only
 rebuilds that when it's out of date, which takes about 5 minutes; `dotnet run dev.cs -- --skip-browser` leaves it as it is.
+A page that's out of date says so among its warnings: then rebuild it and reload.
 
 Command line:
 

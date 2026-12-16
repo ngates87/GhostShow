@@ -16,6 +16,12 @@
     <InternalsVisibleTo Include="GhostShow.Tests" />
   </ItemGroup>
 
+  <!-- A fingerprint of what the full app for browsers is built from, sent in "hello": a page built from others says so. -->
+  <PropertyGroup>
+    <BrowserAppSourcesNamespace>GhostShow.Web</BrowserAppSourcesNamespace>
+  </PropertyGroup>
+  <Import Project="..\..\apps\GhostShow.Browser\BrowserAppSources.targets" />
+
   <!--
     The web app (client/: Svelte and TypeScript) is built with Node into wwwroot/, and wwwroot/ is embedded, so the
     show computer needs neither Node nor the internet. Node is only needed to build it; without Node the build goes on
