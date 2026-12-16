@@ -2,6 +2,7 @@ using GhostShow.Core.Editing;
 using GhostShow.Core.Engine;
 using GhostShow.Core.Fixtures;
 using GhostShow.Core.Model;
+using GhostShow.Core.Timeline;
 using Microsoft.Extensions.Logging.Abstractions;
 using static GhostShow.Tests.TestProfiles;
 
@@ -88,6 +89,27 @@ public class ShowSessionTests : IDisposable
         Assert.Equal(Path.Combine(folder, "show.json"), reopened.FilePath);
         Assert.Equal(folder, reopened.ShowFolder);
         Assert.Equal(5, Assert.Single(reopened.Patch.Fixtures).StartAddress);
+    }
+
+    [Fact]
+    public async Task A_sound_in_the_show_folder_saved_by_its_full_path_is_named_by_the_folder_when_the_show_opens()
+    {
+        string folder = _dir.File("Haunt");
+        await _session.SaveAsync(folder, TestContext.Current.CancellationToken);
+        var timeline = _session.Project.Timelines[0];
+        string inside = Path.Combine(folder, "audio", "scream.wav"), outside = _dir.File("thunder.wav");
+        // As the window stored them for a while: a full path, even inside the show's own folder.
+        timeline.Tracks.First(t => t.Kind == TrackKind.Audio).Events.AddRange(
+            [new AudioEvent { File = inside }, new AudioEvent { File = outside }, new AudioEvent { File = "audio/old.wav" }]);
+        timeline.HasUnsavedChanges = true;
+        await _session.SaveAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        var reopened = new ShowSession(new ShowEngine(), Library, NullLogger<ShowSession>.Instance);
+        await reopened.OpenAsync(folder, TestContext.Current.CancellationToken);
+
+        var opened = reopened.Project.Timelines[0];
+        Assert.Equal(["audio/scream.wav", outside, "audio/old.wav"], opened.Tracks.SelectMany(t => t.Events).OfType<AudioEvent>().Select(e => e.File));
+        Assert.True(opened.HasUnsavedChanges);   // so the next save writes it that way
     }
 
     [Fact]

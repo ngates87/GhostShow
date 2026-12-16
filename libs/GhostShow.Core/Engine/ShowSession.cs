@@ -120,6 +120,7 @@ public sealed class ShowSession
         Project = result.Project;
         FilePath = Directory.Exists(path) ? Path.Combine(path, ShowFolderStore.ShowFileName) : path;
         IsSingleFileShow = result.IsSingleFileShow;
+        AudioPaths.NameByFolder(Project.Timelines, ShowFolder!);
         Apply();
         foreach (var warning in result.Warnings ?? []) _logger.LogWarning("{Warning}", warning);
         _logger.LogInformation("Opened {Path}: {Fixtures} fixtures, {Timelines} timelines, {Issues} patch issues.",

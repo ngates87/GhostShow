@@ -27,6 +27,24 @@ public static class AudioPaths
     }
 
     /// <summary>
+    /// Names each sound inside the show's folder relative to it, as <see cref="ToReference"/> does, and marks the
+    /// timelines changed so they're written that way. From 2026-12-13 to 16 the window stored such sounds by their full
+    /// path, which renaming the show, copying it or moving it to another computer would break.
+    /// </summary>
+    public static void NameByFolder(IEnumerable<ShowTimeline> timelines, string showFolder)
+    {
+        foreach (var timeline in timelines)
+            foreach (var audio in timeline.Tracks.SelectMany(t => t.Events).OfType<AudioEvent>())
+            {
+                if (string.IsNullOrWhiteSpace(audio.File) || !Path.IsPathRooted(audio.File)) continue;
+                string reference = ToReference(audio.File, showFolder);
+                if (reference == audio.File) continue;
+                audio.File = reference;
+                timeline.HasUnsavedChanges = true;
+            }
+    }
+
+    /// <summary>
     /// When a show is saved to a (new) folder: makes every audio reference follow the rule above for that folder.
     /// References are resolved against the old folder first, so nothing changes which file is meant.
     /// </summary>
