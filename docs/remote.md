@@ -83,6 +83,11 @@ Audio shows the show computer's devices and the files used by the show; its sett
   show's `audio` folder (a show never saved keeps it aside until its first save brings it in). File → Import VenueMagic
   Project sends a project: the `.vmp`, or its folder zipped, since a page can't send a folder. File → Download Show
   (.zip), and Download beside each show on Home, downloads a show's folder zipped, with its sounds (saved first).
+- **Shortcuts** are the desktop's: Ctrl+O, Ctrl+S, Ctrl+Shift+S, Ctrl+B and Ctrl+1 to Ctrl+5. A browser keeps a few keys
+  for itself and never passes them to the page (Ctrl+N, Ctrl+T, Ctrl+W, Ctrl+Tab), so New Show is only in the menu.
+- **Copy and paste in text boxes** need the page on `https://`, or on the show computer itself (`localhost`): browsers
+  keep the clipboard from pages on plain `http://`, and the page says so. Copying and pasting clips on the timeline is
+  the page's own, so it works anywhere.
 - **The Envelope Editor** opens over the timeline screen, since a browser page can't open a second window. Close goes
   back to the timeline.
 - **If the connection drops,** the bar along the bottom says so. Edits made until it's back aren't kept: when it

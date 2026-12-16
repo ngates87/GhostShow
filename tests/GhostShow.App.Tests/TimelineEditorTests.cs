@@ -996,7 +996,7 @@ public class TimelineEditorTests : IDisposable
         var other = new ShowTimeline { Name = "Room sound", Folder = "Rooms", Length = S(30), Tracks = [] };
         _rig.Session.Project.Timelines.AddRange([room, other]);
         Editor.AddTrackCommand.Execute(TrackKind.Event);
-        Assert.Equal(("Events 1", "+ Event", true), (Editor.SelectedTrack!.Name, Editor.AddLabel, Editor.IsAddButtonShown));
+        Assert.Equal(("Events 1", "+ Event", true), (Editor.SelectedTrack!.Name, Editor.AddLabel, Editor.CanAddToTrack));
 
         _rig.Playback.Seek(S(1));
         Editor.AddEventCommand.Execute(null);

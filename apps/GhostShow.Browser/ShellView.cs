@@ -13,8 +13,8 @@ namespace GhostShow.Browser;
 /// <summary>
 /// The page: says what it's doing until the show has arrived, then shows the desktop app's own main view
 /// (<see cref="MainView"/>) on the same model as the show computer's window (<see cref="ConnectedShellViewModel"/>),
-/// over this page's connection. What's left here is a page's own: its title, <c>?open=</c>, Ctrl+S, and its file picker
-/// and downloads.
+/// over this page's connection. What's left here is a page's own: its title, <c>?open=</c>, and its file picker and
+/// downloads. Shortcuts are the main view's, as in the window.
 /// </summary>
 sealed class ShellView : Border
 {
@@ -36,7 +36,6 @@ sealed class ShellView : Border
         {
             if (e.PropertyName == nameof(ShellViewModel.Title)) ShowTitle();
         };
-        AddHandler(KeyDownEvent, OnKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
 
         // After the main view's model has followed the show (it was built first, so it hears first).
         _show.Arrived += _ =>
@@ -55,6 +54,23 @@ sealed class ShellView : Border
         {
             if (!_shown) _message.Text = m;
         };
+        SayWhyTheClipboardFails();
+    }
+
+    /// <summary>
+    /// Copy and paste in a text box use the system clipboard, which a browser gives only to a page on https or on the
+    /// show computer itself (localhost). Over plain http Avalonia's clipboard call fails: the page says why instead.
+    /// Copying clips on the timeline is the page's own, so it works anywhere.
+    /// </summary>
+    void SayWhyTheClipboardFails()
+    {
+        if (JSHost.GlobalThis.GetPropertyAsBoolean("isSecureContext")) return;
+        Avalonia.Threading.Dispatcher.UIThread.UnhandledException += (_, e) =>
+        {
+            if (!e.Exception.ToString().Contains("lipboard", StringComparison.Ordinal)) return;
+            e.Handled = true;
+            _shell.ShowNotice("Copy and paste in text boxes need the page on https, or on the show computer itself: browsers keep the clipboard from plain http pages.");
+        };
     }
 
     /// <summary>Connects (and reconnects, whenever the connection drops) until the page is closed.</summary>
@@ -62,14 +78,6 @@ sealed class ShellView : Border
 
     /// <summary>The page's title: the show's, as the desktop's window has.</summary>
     void ShowTitle() => JSHost.GlobalThis.GetPropertyAsJSObject("document")?.SetProperty("title", _shell.Title);
-
-    /// <summary>Ctrl+S: saves now rather than a moment later, and keeps the browser's own "save this page" away.</summary>
-    void OnKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
-    {
-        if (e.Key != Avalonia.Input.Key.S || !e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control)) return;
-        if (_shell.IsEditor && _shell.Question is null) _shell.SaveCommand.Execute(null);
-        e.Handled = true;
-    }
 
     /// <summary>
     /// <c>/app/?open=Rooms/Lobby</c> opens that timeline (by its place in the tree) once the show has arrived: a

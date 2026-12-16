@@ -50,7 +50,7 @@
         <!-- The same on every device, by name in the show computer's library (Documents/GhostShow); the show computer
              adds its folders and files. -->
         <MenuItem Header="_File" IsVisible="{Binding IsEditor}">
-          <MenuItem Header="_New Show" InputGesture="Ctrl+N" Command="{Binding NewCommand}" />
+          <MenuItem Header="_New Show" InputGesture="{Binding NewShowGesture}" Command="{Binding NewCommand}" />
           <MenuItem Header="_Open Show…" InputGesture="Ctrl+O" Command="{Binding OpenCommand}" ToolTip.Tip="Home: the shows on the show computer" />
           <MenuItem Header="Open Show _Folder…" Command="{Binding OpenFolderCommand}" IsVisible="{Binding IsShowComputer}" />
           <MenuItem Header="Open _Recent" Classes="recentRoot" ItemsSource="{Binding RecentShows}" IsEnabled="{Binding !!RecentShows.Count}" IsVisible="{Binding IsShowComputer}">
@@ -110,7 +110,14 @@
           <MenuItem Header="Zoom _Out" Command="{Binding Timeline.ZoomOutCommand}" />
         </MenuItem>
         <MenuItem Header="_Playback">
-          <MenuItem Header="{Binding Playback.PlayPauseLabel}" InputGesture="Space" Command="{Binding Playback.PlayPauseCommand}" />
+          <MenuItem Header="{Binding Playback.PlayPauseLabel}" InputGesture="Space" Command="{Binding Playback.PlayPauseCommand}">
+            <MenuItem.Icon>
+              <Panel>
+                <PathIcon Data="{StaticResource Icon.Play}" IsVisible="{Binding !Playback.IsPlaying}" />
+                <PathIcon Data="{StaticResource Icon.Pause}" IsVisible="{Binding Playback.IsPlaying}" />
+              </Panel>
+            </MenuItem.Icon>
+          </MenuItem>
           <MenuItem Header="_Stop" Command="{Binding Playback.StopCommand}" />
           <MenuItem Header="Play from _Start" Command="{Binding Playback.RestartCommand}" />
           <MenuItem Header="Stop _All Timelines" Command="{Binding Playback.StopAllCommand}" />

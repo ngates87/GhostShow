@@ -1665,10 +1665,12 @@ public class UiTests
         rig.Editor.SelectedTrack = rig.Editor.Tracks.Single(t => t.Kind == TrackKind.Audio);
         WindowRig.Pump();
         Assert.Equal("+ Sound…", add.GetVisualDescendants().OfType<TextBlock>().Single().Text);
-        Assert.True(add.IsVisible);
+        Assert.True(add.IsEffectivelyEnabled);
         rig.Editor.SelectedTrack = rig.Editor.Tracks[0];
         WindowRig.Pump();
-        Assert.False(add.IsVisible);   // lighting clips come from the Effects menu
+        Assert.False(add.IsEffectivelyEnabled);   // lighting clips come from the Effects menu
+        Assert.True(add.IsVisible);   // but it stays, so choosing a track doesn't move the toolbar
+        Assert.Equal("+ Add", add.GetVisualDescendants().OfType<TextBlock>().Single().Text);
 
         var menu = rig.Find<ToggleButton>(t => t.Name == "EffectsButton");
         List<Border> Entries()

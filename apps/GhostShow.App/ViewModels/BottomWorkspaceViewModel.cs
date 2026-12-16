@@ -96,7 +96,7 @@ public sealed partial class BottomWorkspaceViewModel : ObservableObject
     public bool IsEmpty => Panes.Count == 0;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ActualHeight), nameof(ToggleLabel))]
+    [NotifyPropertyChangedFor(nameof(ActualHeight))]
     public partial bool IsOpen { get; set; }
 
     [ObservableProperty]
@@ -104,7 +104,6 @@ public sealed partial class BottomWorkspaceViewModel : ObservableObject
     public partial double PanelHeight { get; set; }
 
     public double ActualHeight => IsOpen ? PanelHeight : HeaderHeight;
-    public string ToggleLabel => IsOpen ? "⌄" : "⌃";
 
     [ObservableProperty]
     public partial BottomPaneViewModel? SelectedPane { get; set; }

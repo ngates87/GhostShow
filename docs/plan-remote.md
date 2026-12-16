@@ -508,6 +508,26 @@ Small steps; each one leaves the app working.
    - Clearing a number box (Length, say) shows a raw `InvalidCastException` and pushes the toolbar around. Seen in the
      browser; the desktop uses the same screen.
 
+   **Done (2026-12-16), not yet seen in a browser** (the WebAssembly tools aren't on the computer it was done on):
+   - Symbols: the browser has only Inter, the font the desktop draws with too (falling back to the system's for what
+     Inter lacks). Of the symbols the screens use, Inter lacks ▾ ▸ ◂ ⌄ ⚙ ⚡ ❚. Menus' ▾, the expand arrows, the
+     workspace's fold chevrons and the track's ⚙ are drawn icons now (Icons.axaml), an effect clip's ⚡ is the toolbar's
+     Effects icon drawn on the canvas, Move earlier and later are ← and →, Pause has the menu's Pause icon, and text
+     that named a symbol names the thing.
+   - Number boxes: a cleared NumericUpDown makes its value null, which no number on the screens can hold. Every box is
+     a `NumberBox` now, which keeps its number while empty and shows it again on leaving (`NumberBoxTests`).
+   - Shortcuts: they were the desktop window's key bindings, so the page showed them in its menus but only had Ctrl+S.
+     They're the shared view's now (`MainView.OnShortcut`), on every device. Browsers never pass Ctrl+N, Ctrl+T,
+     Ctrl+W or Ctrl+Tab to a page, so a device's menu doesn't offer Ctrl+N; Close Show and Exit are the show
+     computer's. Which other keys a browser keeps (Ctrl+1 to Ctrl+5, say) still needs trying in Chrome, Edge, Firefox
+     and Safari.
+   - Clipboard: `navigator.clipboard` exists only on https and localhost, so over plain http a text box's copy and
+     paste fail in Avalonia's browser code. The page catches that and says why (`ShellView.SayWhyTheClipboardFails`);
+     timeline copy and paste don't use the clipboard. Also to try in a browser.
+   - Found on the way: the timeline toolbar's Add button came and went with the selected track, so at some widths
+     choosing a track wrapped the toolbar and moved the tracks under the pointer (a double-click to rename missed).
+     It stays now, disabled where it doesn't apply.
+
 Moving the screens into their own project stays optional. Linking the source works, so do it only if the list in
 `GhostShow.Browser.csproj` becomes a problem.
 

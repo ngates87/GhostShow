@@ -1,5 +1,8 @@
 using Avalonia.Controls;
+using Avalonia;
+using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.LogicalTree;
 using GhostShow.App.Client;
 using GhostShow.App.ViewModels;
 using GhostShow.Core.Fixtures;
@@ -190,6 +193,50 @@ public sealed class FileMenuTests
         }
         finally
         {
+            stop.Cancel();
+            WindowRig.Pump(100);
+        }
+    });
+
+    [Fact]
+    public Task A_device_s_page_has_the_menus_shortcuts_but_leaves_Ctrl_N_to_the_browser() => Ui.Run(() =>
+    {
+        using var rig = new WindowRig();
+        using var stop = new CancellationTokenSource();
+        var device = new ConnectedShellViewModel(new RemoteShow(WindowConnection.To(rig.Server.Remote), FixtureProfileLoader.LoadBuiltIn()));
+        bool arrived = false;
+        device.Connection.Arrived += _ => arrived = true;
+        _ = device.Connection.RunAsync(stop.Token);
+        // The page as a browser shows it: the shared main view on the device's model.
+        var page = new Window { Width = 1200, Height = 780, Content = new Views.MainView { DataContext = device } };
+        page.Show();
+        void Press(Key key, RawInputModifiers modifiers = RawInputModifiers.Control)
+        {
+            page.KeyPress(key, modifiers, PhysicalKey.None, null);
+            page.KeyRelease(key, modifiers, PhysicalKey.None, null);
+            WindowRig.Pump(50);
+        }
+        try
+        {
+            Until(() => arrived, "the show arrived");
+
+            Press(Key.D3);
+            Assert.Equal(Page.Audio, device.CurrentPage);
+            Press(Key.O);
+            Assert.Equal(Page.Home, device.CurrentPage);
+            Press(Key.S);
+            Until(() => device.Question is not null, "Save asked for a name");
+            Press(Key.O);   // a question's keys are its own
+            Assert.Equal(Page.Home, device.CurrentPage);
+            device.Question!.Cancel();
+
+            static MenuItem New(Visual root) => root.GetLogicalDescendants().OfType<MenuItem>().First(m => m.Header as string == "_New Show");
+            Assert.Null(New(page).InputGesture);   // a browser keeps Ctrl+N for a window of its own
+            Assert.Equal(new KeyGesture(Key.N, KeyModifiers.Control), New(rig.Window).InputGesture);
+        }
+        finally
+        {
+            page.Close();
             stop.Cancel();
             WindowRig.Pump(100);
         }

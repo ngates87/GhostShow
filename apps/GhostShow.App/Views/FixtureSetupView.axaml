@@ -67,8 +67,8 @@
             <TextBlock Grid.Column="6" Text="Start address" Opacity="0.7" />
             <TextBox Grid.Row="1" Text="{Binding Name}" />
             <TextBox Grid.Row="1" Grid.Column="2" Text="{Binding Group}" PlaceholderText="e.g. Graveyard" />
-            <NumericUpDown Grid.Row="1" Grid.Column="4" Width="120" Minimum="1" Maximum="63999" Increment="1" FormatString="0" Value="{Binding Universe}" />
-            <NumericUpDown Grid.Row="1" Grid.Column="6" Width="120" Minimum="1" Maximum="512" Increment="1" FormatString="0" Value="{Binding StartAddress}" />
+            <controls:NumberBox Grid.Row="1" Grid.Column="4" Width="120" Minimum="1" Maximum="63999" Increment="1" FormatString="0" Value="{Binding Universe}" />
+            <controls:NumberBox Grid.Row="1" Grid.Column="6" Width="120" Minimum="1" Maximum="512" Increment="1" FormatString="0" Value="{Binding StartAddress}" />
           </Grid>
           <WrapPanel>
             <TextBlock Text="Type:" Opacity="0.7" Margin="0,0,6,0" VerticalAlignment="Center" />
@@ -301,7 +301,7 @@
                                     <TextBox Grid.Column="1" Text="{Binding Name}" Margin="0,0,6,0" />
                                     <ComboBox Grid.Column="2" ItemsSource="{x:Static vm:CustomProfileEditorViewModel.Functions}" SelectedItem="{Binding Function}"
                                               HorizontalAlignment="Stretch" Margin="0,0,6,0" />
-                                    <NumericUpDown Grid.Column="3" Value="{Binding DefaultValue}" Minimum="0" Maximum="255" Increment="1" FormatString="0"
+                                    <controls:NumberBox Grid.Column="3" Value="{Binding DefaultValue}" Minimum="0" Maximum="255" Increment="1" FormatString="0"
                                                    ShowButtonSpinner="False" Margin="0,0,6,0" />
                                     <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="2">
                                       <Button Content="↑" Command="{Binding MoveUpCommand}" Padding="7,2" ToolTip.Tip="Move up" />
@@ -347,7 +347,7 @@
             <TextBlock Text="Universe" VerticalAlignment="Center" Margin="0,0,8,6" />
             <ComboBox ItemsSource="{Binding Map.Universes}" SelectedItem="{Binding Map.UniverseChoice}" MinWidth="70" Margin="0,0,20,6" />
             <TextBlock Text="Quick add" VerticalAlignment="Center" Margin="0,0,8,6" />
-            <NumericUpDown Value="{Binding Placement.Quantity}" Minimum="1" Maximum="512" Increment="1" FormatString="0" Width="110" Margin="0,0,6,6" />
+            <controls:NumberBox Value="{Binding Placement.Quantity}" Minimum="1" Maximum="512" Increment="1" FormatString="0" Width="110" Margin="0,0,6,6" />
             <Button Content="in a row" Command="{Binding AddInARowCommand}" Margin="0,0,0,6"
                     ToolTip.Tip="Places that many back to back in the first gap with room for all of them" />
           </WrapPanel>

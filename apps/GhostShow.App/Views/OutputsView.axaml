@@ -40,7 +40,7 @@
                 <!-- Settings, behind the card's expander -->
                 <Grid ColumnDefinitions="Auto,12,*" RowDefinitions="Auto,6,Auto">
                   <TextBlock Text="Number" VerticalAlignment="Center" Opacity="0.7" />
-                  <NumericUpDown Grid.Column="2" Width="130" HorizontalAlignment="Left" Minimum="1" Maximum="63999" Increment="1" FormatString="0"
+                  <controls:NumberBox Grid.Column="2" Width="130" HorizontalAlignment="Left" Minimum="1" Maximum="63999" Increment="1" FormatString="0"
                                  Value="{Binding Number}" />
                   <TextBlock Grid.Row="2" Text="Output device" VerticalAlignment="Center" Opacity="0.7"
                              ToolTip.Tip="On the show computer: this machine's setting, not the show's" />

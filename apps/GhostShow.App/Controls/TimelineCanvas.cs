@@ -563,12 +563,17 @@ public sealed class TimelineCanvas : Control
                 string title = clip.Name ?? clip.KindName;
                 if (clip.Effect is { Kind: EffectKind.Look } look && rect.Width > 24)
                 {
-                    // A look shows its colour, as a swatch where an effect has its ⚡.
+                    // A look shows its colour, as a swatch where an effect has its icon.
                     var swatch = Color.TryParse(look.Color ?? EffectInfo.Of(EffectKind.Look).DefaultColor, out var c) ? c : Colors.White;
                     context.DrawRectangle(new SolidColorBrush(swatch), HandleOutline, new Rect(titleX, titleY + 3, 9, 9), 2);
                     titleX += 13;
                 }
-                else if (effect) title = $"⚡ {title}";
+                else if (effect && rect.Width > 24)
+                {
+                    using (context.PushTransform(Matrix.CreateScale(12 / 24.0, 12 / 24.0) * Matrix.CreateTranslation(titleX - 1, titleY + 1)))
+                        context.DrawGeometry(Brushes.White, null, EffectIcon);
+                    titleX += 12;
+                }
                 DrawText(context, title, new Point(titleX, titleY), Math.Min(labelRoom, rect.Right - titleX - 4 - icons), size: 11);
                 // Some effects only dim what's already lit, so in the dark they're a flat line that looks broken: say why.
                 if (clip.Effect is not null && levels.Count > 0 && levels.All(channel => (channel.Find(clip)?.Handles ?? clip.EnvelopeFor(channel.Channel.Target, channel.StartLevelOf(clip))).All(p => p.Value == 0)))
@@ -904,6 +909,9 @@ public sealed class TimelineCanvas : Control
         string format = step < 1 ? @"m\:ss\.ff" : @"m\:ss";
         return time.TotalHours >= 1 ? time.ToString(@"h\:mm\:ss") : time.ToString(format);
     }
+
+    /// <summary>An effect clip's mark before its title: the toolbar's Effects icon (Icons.axaml), 24 by 24.</summary>
+    static readonly Geometry EffectIcon = Geometry.Parse("M7,2V13H10V22L17,10H13L17,2H7Z");
 
     static void DrawText(DrawingContext context, string text, Point origin, double room, IBrush? brush = null, double size = 12)
     {

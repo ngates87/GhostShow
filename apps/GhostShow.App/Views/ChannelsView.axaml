@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GhostShow.App.Controls"
              xmlns:vm="using:GhostShow.App.ViewModels"
              xmlns:views="using:GhostShow.App.Views"
              x:Class="GhostShow.App.Views.ChannelsView"
@@ -15,7 +16,7 @@
         <TextBlock Text="Universe" VerticalAlignment="Center" Margin="0,0,8,0" />
         <ComboBox ItemsSource="{Binding UniverseNumbers}" SelectedItem="{Binding ActiveUniverseChoice}" MinWidth="80" Margin="0,0,16,4" />
         <TextBlock Text="First channel" VerticalAlignment="Center" Margin="0,0,8,0" />
-        <NumericUpDown Width="130" Minimum="1" Maximum="{Binding Channels.MaxBankStart}" Increment="1" FormatString="0"
+        <controls:NumberBox Width="130" Minimum="1" Maximum="{Binding Channels.MaxBankStart}" Increment="1" FormatString="0"
                        Value="{Binding Channels.BankStart}" Margin="0,0,8,4" />
         <Button Content="◀ Page" Command="{Binding Channels.PreviousPageCommand}" Margin="0,0,6,4" HotKey="PageUp" />
         <Button Content="Page ▶" Command="{Binding Channels.NextPageCommand}" Margin="0,0,16,4" HotKey="PageDown" />

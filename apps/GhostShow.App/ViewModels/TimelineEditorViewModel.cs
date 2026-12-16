@@ -28,7 +28,7 @@ public sealed record LaneRowViewModel(ChannelLane Lane, string Label, string Col
 /// <summary>
 /// A track header: name, kind, mute; for a lighting track also its channels (right-click → Channels…) and whether
 /// it's expanded (tall, its clips showing their envelopes); for an audio track its volume (its output device is in
-/// its properties, right-click → Properties… or ⚙). Edits go through the show's document like everything else.
+/// its properties, right-click → Properties… or its gear). Edits go through the show's document like everything else.
 /// </summary>
 public sealed partial class TrackRowViewModel : ObservableObject
 {
@@ -53,12 +53,10 @@ public sealed partial class TrackRowViewModel : ObservableObject
 
     /// <summary>Lighting: tall, with each clip's envelopes drawn inside it (where handles are edited).</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Height), nameof(ExpandGlyph), nameof(ShowSubtitle))]
+    [NotifyPropertyChangedFor(nameof(Height), nameof(ShowSubtitle))]
     public partial bool IsExpanded { get; set; }
 
     partial void OnIsExpandedChanged(bool value) => _editor.SetExpanded(this, value);
-
-    public string ExpandGlyph => IsExpanded ? "▾" : "▸";
 
     public ObservableCollection<LaneRowViewModel> Lanes { get; } = new();
 
@@ -700,19 +698,21 @@ public sealed partial class TimelineEditorViewModel : ObservableObject
         if (!_rebuildingTracks) PanelsFollowSelectedTrack();
         OnPropertyChanged(nameof(AddLabel));
         OnPropertyChanged(nameof(IsAudioTrackSelected));
-        OnPropertyChanged(nameof(IsAddButtonShown));
+        OnPropertyChanged(nameof(CanAddToTrack));
     }
 
     /// <summary>The toolbar's Add button is for sounds; lighting clips (Level Control and effects) are in the Effects menu.</summary>
     public bool IsAudioTrackSelected => SelectedTrack?.Kind == TrackKind.Audio;
 
-    /// <summary>The Add button shows for audio and event tracks (lighting clips come from the Effects menu).</summary>
-    public bool IsAddButtonShown => SelectedTrack?.Kind is TrackKind.Audio or TrackKind.Event;
+    /// <summary>
+    /// The toolbar's Add button works on audio and event tracks (lighting clips come from the Effects menu). It's always
+    /// there, so choosing a track never moves the toolbar, and the tracks under the pointer with it.
+    /// </summary>
+    public bool CanAddToTrack => SelectedTrack?.Kind is TrackKind.Audio or TrackKind.Event;
 
     /// <summary>The toolbar's Add button says what it adds to the selected track.</summary>
     public string AddLabel => SelectedTrack?.Kind switch
     {
-        TrackKind.Lighting => "+ Level Control",
         TrackKind.Audio => "+ Sound…",
         TrackKind.Event => "+ Event",
         _ => "+ Add",

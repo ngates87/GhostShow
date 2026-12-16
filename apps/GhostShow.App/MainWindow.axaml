@@ -9,22 +9,7 @@
         Icon="avares://ghostshow-app/Assets/ghostshow.ico"
         Width="1200" Height="780" MinWidth="800" MinHeight="500">
 
-  <!-- Shortcuts are on the window: keys go to it when nothing has focus. The browser page handles Ctrl+S itself (ShellView). -->
-  <Window.KeyBindings>
-    <KeyBinding Gesture="Ctrl+N" Command="{Binding NewCommand}" />
-    <KeyBinding Gesture="Ctrl+O" Command="{Binding OpenCommand}" />
-    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveCommand}" />
-    <KeyBinding Gesture="Ctrl+Shift+S" Command="{Binding SaveAsCommand}" />
-    <KeyBinding Gesture="Ctrl+W" Command="{Binding CloseShowCommand}" />
-    <KeyBinding Gesture="Ctrl+Q" Command="{Binding ExitCommand}" />
-    <KeyBinding Gesture="Ctrl+B" Command="{Binding BlackoutCommand}" />
-    <KeyBinding Gesture="Ctrl+D1" Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Timeline}" />
-    <KeyBinding Gesture="Ctrl+D2" Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Fixtures}" />
-    <KeyBinding Gesture="Ctrl+D3" Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Audio}" />
-    <KeyBinding Gesture="Ctrl+D4" Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.InputMonitor}" />
-    <KeyBinding Gesture="Ctrl+D5" Command="{Binding GoToCommand}" CommandParameter="{x:Static vm:Page.Diagnostics}" />
-  </Window.KeyBindings>
-
-  <!-- The window only hosts the main view; what's inside is in Views/MainView.axaml. -->
+  <!-- The window only hosts the main view; what's inside is in Views/MainView.axaml, shortcuts included (on every
+       device: see MainView.OnShortcut). -->
   <views:MainView x:Name="View" />
 </Window>

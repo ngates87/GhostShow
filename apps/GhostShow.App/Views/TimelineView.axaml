@@ -120,7 +120,7 @@
         <LayoutTransformControl.LayoutTransform>
           <RotateTransform Angle="90" />
         </LayoutTransformControl.LayoutTransform>
-        <TextBlock Text="Timelines ▾" />
+        <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Text="Timelines" /><PathIcon Classes="caret" Data="{StaticResource Icon.CaretDown}" /></StackPanel>
       </LayoutTransformControl>
     </Button>
     <Border Classes="card" Padding="6" Width="{Binding TreeWidth}" Margin="0,0,8,0" IsVisible="{Binding IsTreeOpen}">
@@ -219,7 +219,11 @@
           <LayoutTransformControl.LayoutTransform>
             <RotateTransform Angle="90" />
           </LayoutTransformControl.LayoutTransform>
-          <TextBlock MaxWidth="500" TextTrimming="CharacterEllipsis"><Run Text="Inspector ▾  " /><Run Text="{Binding InspectorSummary}" /></TextBlock>
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Text="Inspector" />
+            <PathIcon Classes="caret" Data="{StaticResource Icon.CaretDown}" />
+            <TextBlock MaxWidth="460" Margin="4,0,0,0" TextTrimming="CharacterEllipsis" Text="{Binding InspectorSummary}" />
+          </StackPanel>
         </LayoutTransformControl>
       </Button>
 
@@ -286,7 +290,12 @@
                                       <StackPanel>
                                         <DockPanel>
                                           <ToggleButton DockPanel.Dock="Left" IsChecked="{Binding IsExpanded}" Padding="4,0" MinWidth="0" Background="Transparent"
-                                                        Content="▸" ToolTip.Tip="Show its channels" />
+                                                        ToolTip.Tip="Show its channels">
+                                            <Panel>
+                                              <PathIcon Classes="caret" Data="{StaticResource Icon.CaretRight}" IsVisible="{Binding !IsExpanded}" />
+                                              <PathIcon Classes="caret" Data="{StaticResource Icon.CaretDown}" IsVisible="{Binding IsExpanded}" />
+                                            </Panel>
+                                          </ToggleButton>
                                           <CheckBox IsChecked="{Binding IsChecked}" IsThreeState="False">
                                             <StackPanel>
                                               <TextBlock Text="{Binding Name}" />
@@ -322,11 +331,11 @@
                                 </ItemsControl>
                                 <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,6,Auto">
                                   <TextBlock Text="Universe" Classes="label" Margin="0,0,6,0" />
-                                  <NumericUpDown Grid.Column="1" Grid.ColumnSpan="3" Value="{Binding RawUniverse}" Minimum="1" Maximum="63999" Increment="1" FormatString="0" />
+                                  <controls:NumberBox Grid.Column="1" Grid.ColumnSpan="3" Value="{Binding RawUniverse}" Minimum="1" Maximum="63999" Increment="1" FormatString="0" />
                                   <TextBlock Grid.Row="2" Text="From" Classes="label" Margin="0,0,6,0" />
-                                  <NumericUpDown Grid.Row="2" Grid.Column="1" Value="{Binding RawFrom}" Minimum="1" Maximum="512" Increment="1" FormatString="0" />
+                                  <controls:NumberBox Grid.Row="2" Grid.Column="1" Value="{Binding RawFrom}" Minimum="1" Maximum="512" Increment="1" FormatString="0" />
                                   <TextBlock Grid.Row="2" Grid.Column="2" Text="to" Classes="label" Margin="6,0" />
-                                  <NumericUpDown Grid.Row="2" Grid.Column="3" Value="{Binding RawTo}" Minimum="1" Maximum="512" Increment="1" FormatString="0" />
+                                  <controls:NumberBox Grid.Row="2" Grid.Column="3" Value="{Binding RawTo}" Minimum="1" Maximum="512" Increment="1" FormatString="0" />
                                 </Grid>
                                 <Button Content="Add raw channels" Command="{Binding AddRawCommand}" />
                               </StackPanel>
@@ -366,7 +375,7 @@
                           </StackPanel>
                           <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding IsAudio}">
                             <TextBlock Text="Volume (%)" Classes="label" Margin="0,0,8,0" />
-                            <NumericUpDown Grid.Column="1" Value="{Binding VolumePercent}" Minimum="0" Maximum="100" Increment="5" FormatString="0"
+                            <controls:NumberBox Grid.Column="1" Value="{Binding VolumePercent}" Minimum="0" Maximum="100" Increment="5" FormatString="0"
                                            ToolTip.Tip="Every clip on this track plays at this much of its own volume, so tracks can be balanced against each other" />
                           </Grid>
                           <StackPanel Spacing="6" IsVisible="{Binding IsLighting}">
@@ -395,7 +404,7 @@
                                               ToolTip.Tip="Start of the first clip: held at the first clip's start level from the timeline's start (drag the clip's start dot to set it). Fixed level: the track's own level, held from the start even without clips. Leave alone: not touched until the first clip, so the faders or an ambient timeline underneath show (for scares)." />
                                     <Grid ColumnDefinitions="Auto,*">
                                       <TextBlock Text="Level (%)" Classes="label" Margin="0,0,8,0" />
-                                      <NumericUpDown Grid.Column="1" Value="{Binding Percent}" Minimum="0" Maximum="100" Increment="5" FormatString="0.#"
+                                      <controls:NumberBox Grid.Column="1" Value="{Binding Percent}" Minimum="0" Maximum="100" Increment="5" FormatString="0.#"
                                                      ToolTip.Tip="The starting level" />
                                     </Grid>
                                   </StackPanel>
@@ -418,12 +427,12 @@
                           <TextBlock Text="{Binding ClipName, StringFormat='in {0}'}" Opacity="0.6" FontSize="12" />
                           <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,6,Auto,6,Auto,6,Auto" Margin="0,4,0,0" IsEnabled="{Binding CanEdit}">
                             <TextBlock Text="Time (s)" Classes="label" Margin="0,0,8,0" />
-                            <NumericUpDown Grid.Column="1" Value="{Binding TimeSeconds}" Minimum="0" Increment="0.1" FormatString="0.00#" IsEnabled="{Binding CanEditTime}"
+                            <controls:NumberBox Grid.Column="1" Value="{Binding TimeSeconds}" Minimum="0" Increment="0.1" FormatString="0.00#" IsEnabled="{Binding CanEditTime}"
                                            ToolTip.Tip="On the timeline. A handle stays between its neighbours; an end handle stays at the clip's end." />
                             <TextBlock Grid.Row="2" Text="Level (%)" Classes="label" Margin="0,0,8,0" />
-                            <NumericUpDown Grid.Row="2" Grid.Column="1" Value="{Binding Percent}" Minimum="0" Maximum="100" Increment="5" FormatString="0.#" />
+                            <controls:NumberBox Grid.Row="2" Grid.Column="1" Value="{Binding Percent}" Minimum="0" Maximum="100" Increment="5" FormatString="0.#" />
                             <TextBlock Grid.Row="4" Text="DMX (0–255)" Classes="label" Margin="0,0,8,0" />
-                            <NumericUpDown Grid.Row="4" Grid.Column="1" Value="{Binding Dmx}" Minimum="0" Maximum="255" Increment="5" FormatString="0" />
+                            <controls:NumberBox Grid.Row="4" Grid.Column="1" Value="{Binding Dmx}" Minimum="0" Maximum="255" Increment="5" FormatString="0" />
                             <TextBlock Grid.Row="6" Text="Curve" Classes="label" Margin="0,0,8,0" />
                             <ComboBox Grid.Row="6" Grid.Column="1" ItemsSource="{x:Static vm:PointPropertiesViewModel.Curves}" SelectedItem="{Binding Curve}" HorizontalAlignment="Stretch"
                                       ToolTip.Tip="How the level gets here from the previous handle: Linear fades, Step holds then jumps, Spline curves smoothly" />
@@ -443,7 +452,7 @@
                           <TextBox Text="{Binding Name}" PlaceholderText="(automatic)" />
                           <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto" Margin="0,4,0,0" IsEnabled="{Binding IsUnlocked}">
                             <TextBlock Text="Starts at (s)" Classes="label" Margin="0,0,8,0" />
-                            <NumericUpDown Grid.Column="1" Value="{Binding StartSeconds}" Minimum="0" Increment="0.1" FormatString="0.00#" />
+                            <controls:NumberBox Grid.Column="1" Value="{Binding StartSeconds}" Minimum="0" Increment="0.1" FormatString="0.00#" />
                           </Grid>
                           <CheckBox Content="Enable playback" IsChecked="{Binding Enabled}" />
                           <CheckBox Content="Lock clip" IsChecked="{Binding Locked}"
@@ -453,13 +462,13 @@
                           <StackPanel Spacing="6" IsVisible="{Binding IsLightingClip}">
                             <Grid ColumnDefinitions="Auto,*" IsEnabled="{Binding IsUnlocked}">
                               <TextBlock Text="Length (s)" Classes="label" Margin="0,0,8,0" />
-                              <NumericUpDown Grid.Column="1" Value="{Binding ClipLengthSeconds}" Minimum="0.05" Increment="0.5" FormatString="0.00#"
+                              <controls:NumberBox Grid.Column="1" Value="{Binding ClipLengthSeconds}" Minimum="0.05" Increment="0.5" FormatString="0.00#"
                                              ToolTip.Tip="Changing the length scales or crops the envelopes (as dragging the clip's edge does)" />
                             </Grid>
                             <StackPanel Spacing="6" IsVisible="{Binding IsLevelControl}">
                               <CheckBox Content="Scale envelopes on resize" IsChecked="{Binding ScaleOnResize}"
                                         ToolTip.Tip="On: resizing the clip scales its envelopes with it. Off: resizing crops them (handles keep their times)." />
-                              <StackPanel Classes="infoLine" ToolTip.Tip="Double-click the clip (or Envelopes…) to edit its envelopes in the Envelope Editor. Expand the track (▸) to see them on the timeline, where you can also drag handles or right-click the clip → Add Envelope Handle. Each envelope starts where the previous clip left the channel.">
+                              <StackPanel Classes="infoLine" ToolTip.Tip="Double-click the clip (or Envelopes…) to edit its envelopes in the Envelope Editor. Expand the track (the arrow by its name) to see them on the timeline, where you can also drag handles or right-click the clip → Add Envelope Handle. Each envelope starts where the previous clip left the channel.">
                                 <PathIcon Classes="info" />
                                 <TextBlock Text="Double-click the clip to edit its envelopes" />
                               </StackPanel>
@@ -490,7 +499,7 @@
                                     </StackPanel>
                                     <Grid ColumnDefinitions="Auto,*,Auto">
                                       <Button Classes="tiltNudge" Content="‹" Command="{Binding NudgeStartCommand}" CommandParameter="-1" ToolTip.Tip="A degree less" />
-                                      <NumericUpDown Grid.Column="1" Value="{Binding StartDegrees}" Minimum="-180" Maximum="180" Increment="1" FormatString="0°"
+                                      <controls:NumberBox Grid.Column="1" Value="{Binding StartDegrees}" Minimum="-180" Maximum="180" Increment="1" FormatString="0°"
                                                      ShowButtonSpinner="False" HorizontalContentAlignment="Center" FontSize="16" MinWidth="0" />
                                       <Button Grid.Column="2" Classes="tiltNudge" Content="›" Command="{Binding NudgeStartCommand}" CommandParameter="1" ToolTip.Tip="A degree more" />
                                     </Grid>
@@ -511,7 +520,7 @@
                                     </StackPanel>
                                     <Grid ColumnDefinitions="Auto,*,Auto">
                                       <Button Classes="tiltNudge" Content="‹" Command="{Binding NudgeEndCommand}" CommandParameter="-1" ToolTip.Tip="A degree less" />
-                                      <NumericUpDown Grid.Column="1" Value="{Binding EndDegrees}" Minimum="-180" Maximum="180" Increment="1" FormatString="0°"
+                                      <controls:NumberBox Grid.Column="1" Value="{Binding EndDegrees}" Minimum="-180" Maximum="180" Increment="1" FormatString="0°"
                                                      ShowButtonSpinner="False" HorizontalContentAlignment="Center" FontSize="16" MinWidth="0" />
                                       <Button Grid.Column="2" Classes="tiltNudge" Content="›" Command="{Binding NudgeEndCommand}" CommandParameter="1" ToolTip.Tip="A degree more" />
                                     </Grid>
@@ -544,9 +553,9 @@
                                 <TextBlock Text="{Binding EffectDescription}" TextWrapping="Wrap" Opacity="0.7" FontSize="12" />
                                 <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,6,Auto">
                                   <TextBlock Text="{Binding StrengthLabel}" Classes="label" Margin="0,0,8,0" />
-                                  <NumericUpDown Grid.Column="1" Value="{Binding StrengthPercent}" Minimum="0" Maximum="100" Increment="5" FormatString="0" />
+                                  <controls:NumberBox Grid.Column="1" Value="{Binding StrengthPercent}" Minimum="0" Maximum="100" Increment="5" FormatString="0" />
                                   <TextBlock Grid.Row="2" Text="{Binding RateLabel}" Classes="label" Margin="0,0,8,0" IsVisible="{Binding HasRate}" />
-                                  <NumericUpDown Grid.Row="2" Grid.Column="1" Value="{Binding Rate}" Minimum="{Binding RateMinimum}" Maximum="{Binding RateMaximum}"
+                                  <controls:NumberBox Grid.Row="2" Grid.Column="1" Value="{Binding Rate}" Minimum="{Binding RateMinimum}" Maximum="{Binding RateMaximum}"
                                                  Increment="{Binding RateIncrement}" FormatString="0.##" IsVisible="{Binding HasRate}" />
                                 </Grid>
                                 <StackPanel Spacing="4" IsVisible="{Binding HasColor}">
@@ -631,19 +640,19 @@
                             <TextBlock Text="{Binding FileLengthLabel}" Opacity="0.7" />
                             <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,6,Auto,6,Auto,6,Auto">
                               <TextBlock Text="Start in file (s)" Classes="label" Margin="0,0,8,0" />
-                              <NumericUpDown Grid.Column="1" Value="{Binding OffsetSeconds}" Minimum="0" Increment="0.1" FormatString="0.00#" />
+                              <controls:NumberBox Grid.Column="1" Value="{Binding OffsetSeconds}" Minimum="0" Increment="0.1" FormatString="0.00#" />
                               <TextBlock Grid.Row="2" Text="Volume (%)" Classes="label" Margin="0,0,8,0" />
-                              <NumericUpDown Grid.Row="2" Grid.Column="1" Value="{Binding VolumePercent}" Minimum="0" Maximum="100" Increment="5" FormatString="0" />
+                              <controls:NumberBox Grid.Row="2" Grid.Column="1" Value="{Binding VolumePercent}" Minimum="0" Maximum="100" Increment="5" FormatString="0" />
                               <TextBlock Grid.Row="4" Text="Fade in (s)" Classes="label" Margin="0,0,8,0" />
-                              <NumericUpDown Grid.Row="4" Grid.Column="1" Value="{Binding FadeInSeconds}" Minimum="0" Increment="0.1" FormatString="0.00#" />
+                              <controls:NumberBox Grid.Row="4" Grid.Column="1" Value="{Binding FadeInSeconds}" Minimum="0" Increment="0.1" FormatString="0.00#" />
                               <TextBlock Grid.Row="6" Text="Fade out (s)" Classes="label" Margin="0,0,8,0" />
-                              <NumericUpDown Grid.Row="6" Grid.Column="1" Value="{Binding FadeOutSeconds}" Minimum="0" Increment="0.1" FormatString="0.00#" />
+                              <controls:NumberBox Grid.Row="6" Grid.Column="1" Value="{Binding FadeOutSeconds}" Minimum="0" Increment="0.1" FormatString="0.00#" />
                             </Grid>
                             <CheckBox Content="Loop the file" IsChecked="{Binding AudioLoop}" />
                             <StackPanel Orientation="Horizontal" Spacing="6">
                               <CheckBox Content="Play for (s)" IsChecked="{Binding HasLength}"
                                         ToolTip.Tip="Unchecked: play to the end of the file (or forever, when looping)" />
-                              <NumericUpDown Value="{Binding LengthSeconds}" Minimum="0.01" Increment="0.5" FormatString="0.00#" Width="120"
+                              <controls:NumberBox Value="{Binding LengthSeconds}" Minimum="0.01" Increment="0.5" FormatString="0.00#" Width="120"
                                              IsEnabled="{Binding HasLength}" />
                             </StackPanel>
                           </StackPanel>
@@ -660,7 +669,7 @@
                   <TextBlock Text="Timeline" Classes="heading" />
                   <Grid ColumnDefinitions="*,140" RowDefinitions="Auto,4,Auto">
                     <TextBlock Text="Length (s)" VerticalAlignment="Center" />
-                    <NumericUpDown x:Name="TimelineLength" Grid.Column="1" Value="{Binding LengthSeconds}" Minimum="0.1" Increment="1" FormatString="0.##"
+                    <controls:NumberBox x:Name="TimelineLength" Grid.Column="1" Value="{Binding LengthSeconds}" Minimum="0.1" Increment="1" FormatString="0.##"
                                    IsEnabled="{Binding !EndsWithLastClip}"
                                    ToolTip.Tip="How long it plays. While it ends with its last clip, this is where that clip ends" />
                     <CheckBox x:Name="EndsWithLastClip" Grid.Row="2" Grid.ColumnSpan="2" Content="Ends with its last clip" IsChecked="{Binding EndsWithLastClip}"
@@ -675,16 +684,16 @@
                   </StackPanel>
                   <Grid ColumnDefinitions="*,140" RowDefinitions="Auto,8,Auto,8,Auto,8,Auto,8,Auto">
                     <TextBlock Text="Priority" VerticalAlignment="Center" />
-                    <NumericUpDown Grid.Column="1" Value="{Binding Priority}" Minimum="-100" Maximum="1000" Increment="1" FormatString="0"
+                    <controls:NumberBox Grid.Column="1" Value="{Binding Priority}" Minimum="-100" Maximum="1000" Increment="1" FormatString="0"
                                    ToolTip.Tip="0 for ordinary timelines (ambients); e.g. 10 for scares, 100 for an emergency look" />
                     <TextBlock Grid.Row="2" Text="What it overrides" VerticalAlignment="Center" />
                     <ComboBox Grid.Row="2" Grid.Column="1" ItemsSource="{x:Static vm:TimelineEditorViewModel.OverrideModes}" SelectedItem="{Binding OverrideMode}" HorizontalAlignment="Stretch"
                               ToolTip.Tip="For lower timelines using the same lights or speakers. Pause: they stop, and resume where they were when this ends. Suppress: they keep advancing, this takes their shared lights and turns down their sound. Run alongside: the same, with their sound untouched." />
                     <TextBlock Grid.Row="4" Text="Release fade (s)" VerticalAlignment="Center" />
-                    <NumericUpDown Grid.Row="4" Grid.Column="1" Value="{Binding ReleaseFadeSeconds}" Minimum="0" Increment="0.5" FormatString="0.0#"
+                    <controls:NumberBox Grid.Row="4" Grid.Column="1" Value="{Binding ReleaseFadeSeconds}" Minimum="0" Increment="0.5" FormatString="0.0#"
                                    ToolTip.Tip="When it stops, its channels fade back to what's underneath over this time (0: snap)" />
                     <TextBlock Grid.Row="6" Text="Their sound while it plays (%)" VerticalAlignment="Center" TextWrapping="Wrap" IsVisible="{Binding IsSuppressing}" />
-                    <NumericUpDown Grid.Row="6" Grid.Column="1" Value="{Binding DuckPercent}" Minimum="0" Maximum="95" Increment="5" FormatString="0" IsVisible="{Binding IsSuppressing}"
+                    <controls:NumberBox Grid.Row="6" Grid.Column="1" Value="{Binding DuckPercent}" Minimum="0" Maximum="95" Increment="5" FormatString="0" IsVisible="{Binding IsSuppressing}"
                                    ToolTip.Tip="Sounds of lower-priority timelines on the same speakers play at this volume while this one plays (0: silent)" />
                     <TextBlock Grid.Row="8" Text="At the end" VerticalAlignment="Center" />
                     <ToggleSwitch Grid.Row="8" Grid.Column="1" IsChecked="{Binding ReleaseAtEnd}" OnContent="Releases" OffContent="Holds"
@@ -733,7 +742,8 @@
 
     <!-- Editing tools -->
     <WrapPanel DockPanel.Dock="Top" ItemSpacing="6" LineSpacing="6" Margin="0,0,0,8" Classes="toolbar">
-      <Button Content="Add track ▾">
+      <Button>
+        <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Text="Add track" /><PathIcon Classes="caret" Data="{StaticResource Icon.CaretDown}" /></StackPanel>
         <Button.Flyout>
           <MenuFlyout>
             <MenuItem Header="Lighting track" Command="{Binding AddTrackCommand}" CommandParameter="{x:Static tl:TrackKind.Lighting}" />
@@ -743,14 +753,15 @@
           </MenuFlyout>
         </Button.Flyout>
       </Button>
-      <Button Command="{Binding AddEventCommand}" MinWidth="90" IsVisible="{Binding IsAddButtonShown}"
-              ToolTip.Tip="Add a sound or an event to the selected track at the playhead (or double-click a row, or right-click → Add here)">
+      <!-- Always there (disabled where it doesn't apply), so choosing a track never reflows the toolbar. -->
+      <Button Command="{Binding AddEventCommand}" MinWidth="90" IsEnabled="{Binding CanAddToTrack}" ToolTip.ShowOnDisabled="True"
+              ToolTip.Tip="Add a sound or an event to the selected audio or event track at the playhead (or double-click a row, or right-click → Add here). Lighting clips are in Effects.">
         <TextBlock Text="{Binding AddLabel}" />
       </Button>
       <!-- Effects (VenueMagic's library of fixture effects): click one to add it, or drag it onto a lighting track. The
            list is in the window's overlay layer, not a window of its own, so a drag can carry on from it onto the lanes. -->
       <ToggleButton x:Name="EffectsButton" ToolTip.Tip="Lighting effects: click one to add it on the selected lighting track, or drag it onto a track">
-        <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="{StaticResource Icon.Effect}" Width="14" Height="14" /><TextBlock Text="Effects ▾" /></StackPanel>
+        <StackPanel Orientation="Horizontal" Spacing="5"><PathIcon Data="{StaticResource Icon.Effect}" Width="14" Height="14" /><TextBlock Text="Effects" /><PathIcon Classes="caret" Data="{StaticResource Icon.CaretDown}" /></StackPanel>
       </ToggleButton>
       <Popup x:Name="EffectsPopup" PlacementTarget="{Binding #EffectsButton}" Placement="BottomEdgeAlignedLeft" ShouldUseOverlayLayer="True"
              IsLightDismissEnabled="True" IsOpen="{Binding #EffectsButton.IsChecked, Mode=TwoWay}">
@@ -858,7 +869,7 @@
         <Panel x:Name="TransportHint" Grid.Column="1" VerticalAlignment="Center">
           <TextBlock Text="{Binding SelectionLabel}" Opacity="0.75" TextTrimming="CharacterEllipsis" IsVisible="{Binding !ShowPropertiesHint}" VerticalAlignment="Center" />
           <TextBlock Opacity="0.6" IsVisible="{Binding ShowPropertiesHint}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
-                     Text="Double-click a row to add a clip · drag to move · drag edges to resize · double-click a lighting clip to edit its envelopes · ▸ shows them on the track" />
+                     Text="Double-click a row to add a clip · drag to move · drag edges to resize · double-click a lighting clip to edit its envelopes · the arrow by a track's name shows them on the track" />
         </Panel>
         <WrapPanel x:Name="ViewTools" Grid.Column="2" ItemSpacing="4" Margin="16,0,0,0" VerticalAlignment="Center">
           <Button Classes="icon" Command="{Binding ZoomOutCommand}" ToolTip.Tip="Zoom out (Ctrl+wheel)"><PathIcon Data="{StaticResource Icon.ZoomOut}" /></Button>
@@ -896,7 +907,7 @@
                   <DockPanel.ContextMenu>
                     <ContextMenu>
                       <MenuItem Header="Channels…" Command="{Binding EditChannelsCommand}" IsVisible="{Binding IsLighting}" />
-                      <MenuItem Header="{Binding ExpandGlyph, StringFormat='{}{0} Expand / collapse'}" Command="{Binding ToggleExpandedCommand}" IsVisible="{Binding IsLighting}" />
+                      <MenuItem Header="Expand / collapse" Command="{Binding ToggleExpandedCommand}" IsVisible="{Binding IsLighting}" />
                       <MenuItem Header="Properties…" Command="{Binding EditPropertiesCommand}" />
                       <MenuItem Header="Test output" Command="{Binding TestOutputCommand}" IsVisible="{Binding IsAudio}"
                                 ToolTip.Tip="Play a short tone on this track's output" />
@@ -910,14 +921,23 @@
                     </ContextMenu>
                   </DockPanel.ContextMenu>
                   <DockPanel DockPanel.Dock="Top" Height="{x:Static vm:TimelineEditorViewModel.CollapsedTrackHeight}">
-                    <Button DockPanel.Dock="Left" Content="{Binding ExpandGlyph}" Command="{Binding ToggleExpandedCommand}" IsVisible="{Binding IsLighting}"
+                    <Button DockPanel.Dock="Left" Command="{Binding ToggleExpandedCommand}" IsVisible="{Binding IsLighting}"
                             Padding="3,0" MinHeight="0" MinWidth="0" Background="Transparent" VerticalAlignment="Center"
-                            ToolTip.Tip="Expand: show each clip's envelopes (to edit them)" />
+                            ToolTip.Tip="Expand: show each clip's envelopes (to edit them)">
+                      <Panel>
+                        <PathIcon Classes="caret" Data="{StaticResource Icon.CaretRight}" IsVisible="{Binding !IsExpanded}" />
+                        <PathIcon Classes="caret" Data="{StaticResource Icon.CaretDown}" IsVisible="{Binding IsExpanded}" />
+                      </Panel>
+                    </Button>
                     <CheckBox DockPanel.Dock="Right" IsChecked="{Binding Enabled}" ToolTip.Tip="Unchecked: the track is muted (not played)" MinWidth="0" VerticalAlignment="Center" />
-                    <Button DockPanel.Dock="Right" Content="⚙" Command="{Binding EditChannelsCommand}" IsVisible="{Binding IsLighting}" VerticalAlignment="Center"
-                            Padding="4,0" MinHeight="0" MinWidth="0" Background="Transparent" ToolTip.Tip="Channels this track controls…" />
-                    <Button DockPanel.Dock="Right" Content="⚙" Command="{Binding EditPropertiesCommand}" IsVisible="{Binding IsAudio}" VerticalAlignment="Center"
-                            Padding="4,0" MinHeight="0" MinWidth="0" Background="Transparent" ToolTip.Tip="{Binding OutputTip, StringFormat='Track properties… ({0})'}" />
+                    <Button DockPanel.Dock="Right" Command="{Binding EditChannelsCommand}" IsVisible="{Binding IsLighting}" VerticalAlignment="Center"
+                            Padding="4,0" MinHeight="0" MinWidth="0" Background="Transparent" ToolTip.Tip="Channels this track controls…">
+                      <PathIcon Data="{StaticResource Icon.Gear}" Width="13" Height="13" />
+                    </Button>
+                    <Button DockPanel.Dock="Right" Command="{Binding EditPropertiesCommand}" IsVisible="{Binding IsAudio}" VerticalAlignment="Center"
+                            Padding="4,0" MinHeight="0" MinWidth="0" Background="Transparent" ToolTip.Tip="{Binding OutputTip, StringFormat='Track properties… ({0})'}">
+                      <PathIcon Data="{StaticResource Icon.Gear}" Width="13" Height="13" />
+                    </Button>
                     <!-- The name: double-click or F2 to rename (a plain text box here was too easy to edit by accident). -->
                     <Panel VerticalAlignment="Center">
                       <TextBlock Classes="trackName" Text="{Binding Name}" Padding="4,2" FontSize="12" IsVisible="{Binding !IsRenaming}"
@@ -966,7 +986,7 @@
     </Panel>
     </DockPanel>
     <!-- The workspace under the timeline (only under it: the panels either side keep the full height). Its tabs are views of
-         other screens (input monitor, fixture sliders, DMX monitor, …); + adds one, ⌄ folds it to its tabs. -->
+         other screens (input monitor, fixture sliders, DMX monitor, …); + adds one, the chevron folds it to its tabs. -->
     <controls:VerticalPanelGrip Grid.Row="1" PanelHeight="{Binding $parent[views:TimelineView].BottomWorkspace.PanelHeight}"
                                 IsVisible="{Binding $parent[views:TimelineView].BottomWorkspace.IsOpen}" MinPanelHeight="100" MaxPanelHeight="520" KeepRoom="220"
                                 DefaultPanelHeight="{x:Static vm:BottomWorkspaceViewModel.UsualHeight}" />
@@ -977,8 +997,9 @@
             DataContext="{Binding $parent[views:TimelineView].BottomWorkspace}">
       <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="10,4,6,4" IsVisible="{Binding IsOpen}">
-          <Button DockPanel.Dock="Right" Classes="toolButton" Content="{Binding ToggleLabel}" Command="{Binding ToggleOpenCommand}"
-                  ToolTip.Tip="Fold the workspace to its tabs" />
+          <Button DockPanel.Dock="Right" Classes="toolButton" Command="{Binding ToggleOpenCommand}" ToolTip.Tip="Fold the workspace to its tabs">
+            <PathIcon Data="{StaticResource Icon.ChevronDown}" Width="14" Height="14" />
+          </Button>
           <Button DockPanel.Dock="Right" Classes="toolButton" Content="+" ToolTip.Tip="Add a view">
             <Button.Flyout>
               <MenuFlyout>
@@ -995,8 +1016,9 @@
         </DockPanel>
         <Border DockPanel.Dock="Bottom" Classes="toolTabs">
           <DockPanel>
-            <Button DockPanel.Dock="Right" Classes="toolButton" Content="{Binding ToggleLabel}" Command="{Binding ToggleOpenCommand}"
-                    IsVisible="{Binding !IsOpen}" ToolTip.Tip="Open the workspace" />
+            <Button DockPanel.Dock="Right" Classes="toolButton" Command="{Binding ToggleOpenCommand}" IsVisible="{Binding !IsOpen}" ToolTip.Tip="Open the workspace">
+              <PathIcon Data="{StaticResource Icon.ChevronUp}" Width="14" Height="14" />
+            </Button>
             <ListBox x:Name="WorkspaceTabs" Classes="toolTabs" ItemsSource="{Binding Panes}" SelectedItem="{Binding SelectedPane}"
                      ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled">
               <ListBox.ItemsPanel>

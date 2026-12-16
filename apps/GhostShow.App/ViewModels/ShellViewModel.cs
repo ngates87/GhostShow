@@ -101,6 +101,12 @@ public abstract partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsEditor { get; protected set; } = true;
 
+    /// <summary>
+    /// New's shortcut, as the File menu shows it: only on the show computer, since a browser keeps Ctrl+N for a new
+    /// window of its own and never passes it to the page.
+    /// </summary>
+    public Avalonia.Input.KeyGesture? NewShowGesture => IsShowComputer ? new(Avalonia.Input.Key.N, Avalonia.Input.KeyModifiers.Control) : null;
+
     // ---- the File menu: by name in the show computer's library on every device (ConnectedShellViewModel); its own folders and pickers only there ----
 
     [RelayCommand]

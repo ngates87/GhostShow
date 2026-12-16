@@ -267,7 +267,7 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
         if (!ShowFolderStore.IsShowFolder(path))
         {
             ReportError($"{Path.GetFileName(path)} isn't a show folder (it has no {ShowFolderStore.ShowFileName}). " +
-                        "To open a show from an older version, use Open ▾ → Older single-file show.");
+                        "To open a show from an older version, use File → Open Older Show File (.json)….");
             return;
         }
         await OpenPathAsync(path);

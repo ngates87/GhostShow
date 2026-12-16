@@ -107,7 +107,7 @@ public sealed partial class PlaybackViewModel : ObservableObject
     public partial string TimeLabel { get; private set; } = "00:00.0 / 00:00.0";
 
     public bool IsPlaying => State == TransportState.Playing;
-    public string PlayPauseLabel => IsPlaying ? "❚❚ Pause" : "▶ Play";
+    public string PlayPauseLabel => IsPlaying ? "Pause" : "Play";
 
     /// <summary>
     /// Focuses a timeline (the one open in the editor): the transport now controls it. Whatever else is playing

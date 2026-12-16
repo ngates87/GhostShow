@@ -5,6 +5,13 @@
 
     <!-- Devices (Inputs, DMX setup): see Controls/DeviceCard.cs. Status colours are kept few and muted: green working,
          amber on its way, red needs attention, grey off; a ring is hardware that's free, a grey dot hardware that's taken. -->
+    <!-- The ▾ after a label that opens a menu, drawn (see Icons.axaml). -->
+    <Style Selector="PathIcon.caret">
+      <Setter Property="Width" Value="10" />
+      <Setter Property="Height" Value="10" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+
     <Styles.Resources>
       <ControlTheme x:Key="{x:Type controls:DeviceCard}" TargetType="controls:DeviceCard">
         <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />

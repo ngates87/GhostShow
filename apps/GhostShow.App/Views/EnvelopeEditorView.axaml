@@ -73,11 +73,11 @@
                 <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" VerticalAlignment="Center" />
                 <TextBlock Text="{Binding Channel}" Opacity="0.75" VerticalAlignment="Center" />
                 <TextBlock Text="Time (s)" Classes="label" Margin="8,0,0,0" />
-                <NumericUpDown Value="{Binding TimeSeconds}" Minimum="0" Increment="0.1" FormatString="0.00#" Width="130" IsEnabled="{Binding CanEditTime}" />
+                <controls:NumberBox Value="{Binding TimeSeconds}" Minimum="0" Increment="0.1" FormatString="0.00#" Width="130" IsEnabled="{Binding CanEditTime}" />
                 <TextBlock Text="Level (%)" Classes="label" />
-                <NumericUpDown Value="{Binding Percent}" Minimum="0" Maximum="100" Increment="5" FormatString="0.#" Width="120" />
+                <controls:NumberBox Value="{Binding Percent}" Minimum="0" Maximum="100" Increment="5" FormatString="0.#" Width="120" />
                 <TextBlock Text="DMX" Classes="label" />
-                <NumericUpDown Value="{Binding Dmx}" Minimum="0" Maximum="255" Increment="5" FormatString="0" Width="110" />
+                <controls:NumberBox Value="{Binding Dmx}" Minimum="0" Maximum="255" Increment="5" FormatString="0" Width="110" />
                 <TextBlock Text="Curve" Classes="label" />
                 <ComboBox ItemsSource="{x:Static vm:PointPropertiesViewModel.Curves}" SelectedItem="{Binding Curve}" Width="110" />
                 <Button Content="Delete" Command="{Binding DeleteCommand}" IsEnabled="{Binding CanDelete}" />
@@ -103,9 +103,9 @@
                           <controls:PositionPad Pan="{Binding Pan}" Tilt="{Binding Tilt}" />
                           <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,6,Auto">
                             <TextBlock Text="Pan" Classes="label" Margin="0,0,8,0" />
-                            <NumericUpDown Grid.Column="1" Value="{Binding Pan}" Minimum="0" Maximum="255" Increment="1" FormatString="0" IsEnabled="{Binding HasPan}" />
+                            <controls:NumberBox Grid.Column="1" Value="{Binding Pan}" Minimum="0" Maximum="255" Increment="1" FormatString="0" IsEnabled="{Binding HasPan}" />
                             <TextBlock Grid.Row="2" Text="Tilt" Classes="label" Margin="0,0,8,0" />
-                            <NumericUpDown Grid.Row="2" Grid.Column="1" Value="{Binding Tilt}" Minimum="0" Maximum="255" Increment="1" FormatString="0" IsEnabled="{Binding HasTilt}" />
+                            <controls:NumberBox Grid.Row="2" Grid.Column="1" Value="{Binding Tilt}" Minimum="0" Maximum="255" Increment="1" FormatString="0" IsEnabled="{Binding HasTilt}" />
                           </Grid>
                         </StackPanel>
                       </Flyout>

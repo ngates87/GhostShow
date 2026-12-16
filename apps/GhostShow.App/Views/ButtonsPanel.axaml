@@ -72,7 +72,7 @@
         <LayoutTransformControl.LayoutTransform>
           <RotateTransform Angle="90" />
         </LayoutTransformControl.LayoutTransform>
-        <TextBlock Text="Buttons ▾" />
+        <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Text="Buttons" /><PathIcon Classes="caret" Data="{StaticResource Icon.CaretDown}" /></StackPanel>
       </LayoutTransformControl>
     </Button>
 
@@ -184,7 +184,8 @@
                   <views:TriggerListView DataContext="{Binding Triggers}" Margin="0,6,0,0" />
 
                   <DockPanel Margin="0,6,0,0">
-                    <Button DockPanel.Dock="Right" Classes="small" Content="Add action ▾">
+                    <Button DockPanel.Dock="Right" Classes="small">
+                      <StackPanel Orientation="Horizontal" Spacing="4"><TextBlock Text="Add action" /><PathIcon Classes="caret" Data="{StaticResource Icon.CaretDown}" /></StackPanel>
                       <Button.Flyout>
                         <MenuFlyout>
                           <MenuItem Header="Run timeline" Command="{Binding AddActionCommand}" CommandParameter="run" />
@@ -225,8 +226,8 @@
                   </ItemsControl>
 
                   <WrapPanel Margin="0,6,0,0">
-                    <Button Classes="small" Content="◂" Command="{Binding MoveEarlierCommand}" Margin="0,0,4,4" ToolTip.Tip="Move earlier in the panel" />
-                    <Button Classes="small" Content="▸" Command="{Binding MoveLaterCommand}" Margin="0,0,4,4" ToolTip.Tip="Move later in the panel" />
+                    <Button Classes="small" Content="←" Command="{Binding MoveEarlierCommand}" Margin="0,0,4,4" ToolTip.Tip="Move earlier in the panel" />
+                    <Button Classes="small" Content="→" Command="{Binding MoveLaterCommand}" Margin="0,0,4,4" ToolTip.Tip="Move later in the panel" />
                     <Button Classes="small" Content="Duplicate" Command="{Binding DuplicateCommand}" Margin="0,0,4,4" />
                     <Button Classes="small" Content="Delete…" Margin="0,0,4,4">
                       <Button.Flyout>

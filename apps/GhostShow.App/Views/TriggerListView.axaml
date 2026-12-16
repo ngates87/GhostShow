@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:controls="using:GhostShow.App.Controls"
              xmlns:vm="using:GhostShow.App.ViewModels"
              x:Class="GhostShow.App.Views.TriggerListView"
              x:DataType="vm:TriggerListViewModel">
@@ -89,7 +90,7 @@
                   </StackPanel>
 
                   <DockPanel>
-                    <NumericUpDown DockPanel.Dock="Right" Width="110" Value="{Binding RearmSeconds}" Minimum="0" Increment="0.5" FormatString="0.##"
+                    <controls:NumberBox DockPanel.Dock="Right" Width="110" Value="{Binding RearmSeconds}" Minimum="0" Increment="0.5" FormatString="0.##"
                                    ToolTip.Tip="After firing it does nothing for this long, so a flickering sensor or a passing crowd doesn't fire it again and again. 0: as soon as it's rested." />
                     <TextBlock Classes="setting" Text="Re-arm time (s)" />
                   </DockPanel>

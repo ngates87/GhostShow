@@ -13,7 +13,7 @@
       <Border Classes="card">
         <StackPanel Spacing="10">
           <TextBlock TextWrapping="Wrap" Opacity="0.75"
-                     Text="The show's audio outputs, and where each plays on this computer. Audio tracks pick an output by name (Output in the track's properties: ⚙ on an audio track); patch the output to a sound card or ASIO channels here, and every track on it follows. The outputs are saved in the show; where they're patched, their trims and the master volume are saved with this computer's settings, like DMX adapters, so on another computer you patch them once there. An output that isn't patched, or whose device isn't connected, plays on Main." />
+                     Text="The show's audio outputs, and where each plays on this computer. Audio tracks pick an output by name (Output in the track's properties: the gear on an audio track); patch the output to a sound card or ASIO channels here, and every track on it follows. The outputs are saved in the show; where they're patched, their trims and the master volume are saved with this computer's settings, like DMX adapters, so on another computer you patch them once there. An output that isn't patched, or whose device isn't connected, plays on Main." />
           <Grid ColumnDefinitions="110,*,Auto" RowDefinitions="Auto,10,Auto">
             <TextBlock Text="Master volume" VerticalAlignment="Center" />
             <Slider Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding VolumePercent}" />

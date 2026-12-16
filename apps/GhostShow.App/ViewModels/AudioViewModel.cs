@@ -294,7 +294,7 @@ public sealed partial class AudioViewModel : ObservableObject
     {
         var output = new AudioOutput { Name = UniqueName() };
         _session.Document.Record("Add output", () => _session.Project.AudioOutputs.Add(output), [ShowDocument.Shallow(_session.Project)]);
-        Message = $"Added {output.Name}: pick where it plays, then pick it as the Output of audio tracks (⚙ on the track).";
+        Message = $"Added {output.Name}: pick where it plays, then pick it as the Output of audio tracks (the gear on the track).";
     }
 
     string UniqueName()

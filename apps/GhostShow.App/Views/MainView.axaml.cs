@@ -1,3 +1,4 @@
+using System.Windows.Input;
 using GhostShow.Core.Inputs;
 using Avalonia;
 using Avalonia.Controls;
@@ -5,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
 using GhostShow.App.ViewModels;
+using Page = GhostShow.App.ViewModels.Page;
 using GhostShow.Core.Model;
 
 namespace GhostShow.App.Views;
@@ -34,6 +36,7 @@ public partial class MainView : UserControl
         Host = TopLevel.GetTopLevel(this);
         if (Host is null) return;
         // Tunnel, so a focused button doesn't take Space as a click first.
+        Host.AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
         Host.AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         Host.AddHandler(KeyUpEvent, OnKeyUp, RoutingStrategies.Tunnel);
         Host.AddHandler(PointerPressedEvent, OnPointerPressedAnywhere, RoutingStrategies.Tunnel);
@@ -45,6 +48,7 @@ public partial class MainView : UserControl
     {
         if (Host is { } host)
         {
+            host.RemoveHandler(KeyDownEvent, OnShortcut);
             host.RemoveHandler(KeyDownEvent, OnKeyDown);
             host.RemoveHandler(KeyUpEvent, OnKeyUp);
             host.RemoveHandler(PointerPressedEvent, OnPointerPressedAnywhere);
@@ -66,6 +70,39 @@ public partial class MainView : UserControl
     public void HostGotFocus()
     {
         if (DataContext is ShellViewModel viewModel) viewModel.Buttons.IsAppFocused = true;
+    }
+
+    /// <summary>
+    /// The menus' shortcuts, wherever the view is: the show computer's window and a device's page alike. A browser keeps
+    /// some keys for itself and never passes them on (Ctrl+N, Ctrl+T, Ctrl+W, Ctrl+Tab), so on a device New is only in
+    /// the menu; Close Show (Ctrl+W) and Exit (Ctrl+Q) are the show computer's own anyway. The rest are taken from the
+    /// browser (its Ctrl+S saves the page, Ctrl+O opens a file). Not while a question is over the page: its keys are its own.
+    /// </summary>
+    void OnShortcut(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || DataContext is not ShellViewModel { Question: null } viewModel) return;
+        if (e.KeyModifiers is not (KeyModifiers.Control or (KeyModifiers.Control | KeyModifiers.Shift))) return;
+        bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift), editor = viewModel.IsEditor, showComputer = viewModel.IsShowComputer;
+        (ICommand? Command, object? Parameter)? shortcut = (e.Key, shift) switch
+        {
+            (Key.N, false) when editor => (viewModel.NewCommand, null),
+            (Key.O, false) when editor => (viewModel.OpenCommand, null),
+            (Key.S, false) => (editor ? viewModel.SaveCommand : null, null),   // an operator can't save, but the page isn't saved either
+            (Key.S, true) when editor => (viewModel.SaveAsCommand, null),
+            (Key.W, false) when showComputer => (viewModel.CloseShowCommand, null),
+            (Key.Q, false) when showComputer => (viewModel.ExitCommand, null),
+            (Key.B, false) => (viewModel.BlackoutCommand, null),
+            (Key.D1, false) => (viewModel.GoToCommand, Page.Timeline),
+            (Key.D2, false) => (viewModel.GoToCommand, Page.Fixtures),
+            (Key.D3, false) => (viewModel.GoToCommand, Page.Audio),
+            (Key.D4, false) => (viewModel.GoToCommand, Page.InputMonitor),
+            (Key.D5, false) => (viewModel.GoToCommand, Page.Diagnostics),
+            (Key.S, _) => (null, null),
+            _ => null,
+        };
+        if (shortcut is not var (command, parameter)) return;
+        e.Handled = true;
+        if (command?.CanExecute(parameter) == true) command.Execute(parameter);
     }
 
     /// <summary>
