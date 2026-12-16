@@ -96,6 +96,7 @@ the simulator), once with the window on the server directly and once over its co
 | On the server directly | 82.1 / 899 ms | 0.0 / 0.2 / 89.9 ms |
 | Over its connection (flawed: see below) | 41.3 / 1,166 ms | 0.0 / 0.2 / 5.0 ms |
 | Over its connection, run again (step 7 part 3) | 607.2 / 1,430 ms | 0.0 / 0.1 / 13.0 ms |
+| The server on its own thread (step 7 part 4) | 286.1 / 1,371 ms | 0.0 / 0.2 / 10.4 ms |
 
 The first run over the connection didn't measure what it said: the load test built its busy show straight in the
 server's session, behind the connection's back, so the window kept the empty new show and its edits found nothing to
@@ -107,6 +108,12 @@ every 2 s: each edit's round trip happens off it. Opening the show costs more th
 now loads its own copy of the 2,000 fades, and the server, still on the UI thread, compiles its own. All of the
 first 30 s's long waits are in its first few seconds; the server on its own thread (step 7 part 4) takes its half off
 the UI thread.
+
+With the server on its own thread, the load test measures both threads (the UI thread with a probe of its own, from
+when the load test starts rather than when the app does). The show's thread: p95 0.1 ms and max 22.2 ms in the first
+30 s, max 0.7 ms once steady, so a device's command or an input never waits behind the window. The UI thread's start
+is half as long at p95; the wait still over a second is the window loading its own copy of the show (8,666 points
+into the editor), once per show opened. Moving that load off the UI thread is the next thing to try if it matters.
 
 ## Soak tests
 

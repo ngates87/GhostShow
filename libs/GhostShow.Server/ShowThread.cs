@@ -1,8 +1,8 @@
 namespace GhostShow.Server;
 
 /// <summary>
-/// The thread the show is edited and read on. In the desktop app it's the UI thread (it hosts the server in-process
-/// for now); a server on its own will have its own.
+/// The thread the show is edited and read on: one of its own (<see cref="DedicatedShowThread"/>, from
+/// <see cref="ShowHost"/>), or in tests that work a window and the server together, the UI thread.
 /// </summary>
 public interface IShowThread
 {
@@ -104,9 +104,9 @@ public sealed class Debouncer(IShowThread thread, TimeSpan delay, Action action)
 }
 
 /// <summary>
-/// A thread of its own for the show, for a server with no window (where the desktop app uses its UI thread): runs what's
-/// posted, in order, and an await on it carries on on it, as on a UI thread. A posted action that throws is reported
-/// (<see cref="Unhandled"/>) and the thread carries on.
+/// A thread of its own for the show (<see cref="ShowHost"/>), so a window's drawing and the show never wait for each
+/// other: runs what's posted, in order, and an await on it carries on on it, as on a UI thread. A posted action that
+/// throws is reported (<see cref="Unhandled"/>) and the thread carries on.
 /// </summary>
 public sealed class DedicatedShowThread : IShowThread, IDisposable
 {

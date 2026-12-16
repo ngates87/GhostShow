@@ -9,10 +9,7 @@ namespace GhostShow.Server;
 /// inputs are checked, a device's Diagnostics or Audio screen is kept up to date, the sound devices audio tracks use
 /// are opened before they're needed, and the warnings are collected.
 /// </summary>
-/// <remarks>
-/// While the desktop app hosts the server, its refresh timer calls <see cref="Tick"/> (at background priority, so it
-/// waits for input and drawing). A host with no window calls <see cref="Start"/> instead.
-/// </remarks>
+/// <remarks>The host starts it (<see cref="Start"/>, from <see cref="ShowHost.StartAsync"/>); tests may call <see cref="Tick"/>.</remarks>
 public sealed class ServerTick(ShowServices services, ShowTriggers triggers, ShowLoad load, LocalOutputSetup outputs,
                                LocalInputSetup inputs, LocalDiagnostics diagnostics, LocalAudioSetup audio) : IDisposable
 {
@@ -45,7 +42,7 @@ public sealed class ServerTick(ShowServices services, ShowTriggers triggers, Sho
         _warnings = [.. ShowWarnings.Collect(services, inputs, audio)];
     }
 
-    /// <summary>Ticks by itself, for a host with no refresh timer. A tick that falls due while the last is still waiting is skipped.</summary>
+    /// <summary>Ticks by itself, on the show's thread. A tick that falls due while the last is still waiting is skipped.</summary>
     public void Start() => _heartbeat ??= new ShowHeartbeat(services.Thread, Interval, Tick);
 
     public void Dispose() => _heartbeat?.Dispose();

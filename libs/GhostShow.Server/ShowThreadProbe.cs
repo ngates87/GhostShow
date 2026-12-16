@@ -4,8 +4,8 @@ namespace GhostShow.Server;
 
 /// <summary>
 /// Measures how quickly the show's thread responds: every 100 ms a worker thread posts a no-op and records how long it
-/// waited to run. In the desktop app that's the UI thread, and the wait is the delay a click or keypress would see on
-/// top of its own handling. Keeps the last minute of samples.
+/// waited to run: the delay a device's command, an input or a tick would see on top of its own handling. (The UI load
+/// test measures a window's UI thread with one too.) Keeps the last minute of samples.
 /// </summary>
 public sealed class ShowThreadProbe : IDisposable
 {

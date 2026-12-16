@@ -17,13 +17,14 @@ namespace GhostShow.App;
 ///   window over its connection as any other show would; the window opens it on the Timeline screen and plays it, and
 ///   every 2 s moves a lighting point through the editor (an undoable edit, sent to the server, which recompiles it),
 ///   as during editing while playing.
-/// Either way, the UI-thread wait is logged every 30 s.
+/// Either way, how long work waits for the UI thread, and for the show's thread, is logged every 30 s.
 /// </summary>
 sealed class UiLoadTest(WindowHost host, ILogger logger) : IDisposable
 {
     public const string EnvironmentVariable = "GHOSTSHOW_UI_LOAD_TEST";
 
     readonly CancellationTokenSource _stop = new();
+    readonly ShowThreadProbe _ui = new(UiShowThread.Instance);   // the server's own probe measures the show's thread
 
     static string? Mode => Environment.GetEnvironmentVariable(EnvironmentVariable);
 
@@ -110,11 +111,17 @@ sealed class UiLoadTest(WindowHost host, ILogger logger) : IDisposable
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
         while (await timer.WaitForNextTickAsync(_stop.Token).ConfigureAwait(false))
         {
-            var ui = host.Server.Services.Probe.Snapshot();
-            logger.LogWarning("UI load test: UI thread wait p50 {P50:0.0} ms, p95 {P95:0.0} ms, max {Max:0.0} ms over the last {Seconds} s.",
-                              ui.P50Ms, ui.P95Ms, ui.MaxMs, ui.Samples / 10);
+            var ui = _ui.Snapshot();
+            var show = host.Server.Services.Probe.Snapshot();
+            logger.LogWarning("UI load test: UI thread wait p50 {P50:0.0} ms, p95 {P95:0.0} ms, max {Max:0.0} ms over the last {Seconds} s; "
+                              + "show thread p50 {ShowP50:0.0} ms, p95 {ShowP95:0.0} ms, max {ShowMax:0.0} ms.",
+                              ui.P50Ms, ui.P95Ms, ui.MaxMs, ui.Samples / 10, show.P50Ms, show.P95Ms, show.MaxMs);
         }
     }
 
-    public void Dispose() => _stop.Cancel();
+    public void Dispose()
+    {
+        _stop.Cancel();
+        _ui.Dispose();
+    }
 }

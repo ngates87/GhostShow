@@ -427,8 +427,15 @@ Small steps; each one leaves the app working.
       again; the window's own replacements do that themselves. The UI load test now sends its busy show through the
       server, as a device's would arrive (it used to build it in the server's session, unseen by the window): steady
       p50 0.0, p95 0.1, max 13 ms.
-   4. **The server on its own thread.** `ShowHost` (GhostShow.Server) builds the services on a `DedicatedShowThread`
-      and ticks itself (`ServerTick.Start`); the UI thread only draws. The UI load test before and after.
+   4. **The server on its own thread (done 2026-12-15).** `ShowHost` (GhostShow.Server) builds the services and the
+      server on a `DedicatedShowThread`, starts it (it ticks itself: `ServerTick.Start`) and stops it, thread and
+      all; the window's `WindowHost` sits on one. The UI thread only draws and works the window's copy. The UI tests
+      keep the server on the UI thread so they can look at it directly (`ShowHost.On`), except one that runs the
+      window against a server on its own thread, as the app does. The Diagnostics line is "Show thread wait" now.
+      The UI load test before and after: the show's thread stays under 1 ms once steady (22 ms at worst while the
+      show opens); the UI thread's start-up p95 halved (607 to 286 ms), and steady is unchanged (p95 0.2 ms, max
+      10 ms). The one long wait left at start-up is the window loading its own copy of a big show. See
+      [performance.md](performance.md#working-the-show-over-the-connection).
    5. **The server without a window.** Closing the window leaves the show running, with a tray icon: Open GhostShow
       brings a window back (as starting it again does), Quit stops the show after the close warning. A screen that
       crashes closes its window, not the show. `ghostshow-app --background` starts with only the tray icon, and

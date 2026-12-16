@@ -10,15 +10,14 @@ using Microsoft.Extensions.Logging;
 namespace GhostShow.App;
 
 /// <summary>
-/// Composition root: starts the show computer's side (<see cref="ShowServices"/>, from GhostShow.Server), and the
-/// server and the window on it (<see cref="WindowHost"/>). The window appears at once; machine settings and the
+/// Composition root: starts the show computer's server on its own thread (<see cref="ShowHost"/>, from GhostShow.Server),
+/// and the window on it (<see cref="WindowHost"/>). The window appears at once; machine settings and the
 /// profile library load asynchronously, so nothing slow runs on the UI thread.
 /// </summary>
 public partial class App : Application
 {
     readonly RecentEventsLog _recentEvents = new();
     ILoggerFactory? _loggerFactory;
-    ShowServices? _services;
 
     /// <summary>This copy's hold on being the only GhostShow running (null in tests and previews).</summary>
     public SingleInstance? SingleInstance { get; init; }
@@ -34,7 +33,7 @@ public partial class App : Application
             // Another copy was started: it quits, and this window comes forward instead.
             if (SingleInstance is { } instance)
                 instance.ShowRequested += () => Avalonia.Threading.Dispatcher.UIThread.Post(window.BringToFront);
-            desktop.Exit += (_, _) => { _services?.Probe.Dispose(); _loggerFactory?.Dispose(); };
+            desktop.Exit += (_, _) => _loggerFactory?.Dispose();
             StartAsync(window);
         }
         base.OnFrameworkInitializationCompleted();
@@ -49,10 +48,9 @@ public partial class App : Application
             .AddSimpleConsole(options => { options.SingleLine = true; options.TimestampFormat = "HH:mm:ss "; }));
         Controls.TimelineCanvas.Log = _loggerFactory.CreateLogger<Controls.TimelineCanvas>();
 
-        // The show computer's side, hosted here on the UI thread for now (docs/plan-remote.md, step 4).
-        var (services, settingsError) = await ShowServices.StartAsync(_loggerFactory, AppPaths.Default, _recentEvents, UiShowThread.Instance);
-        _services = services;
-        var host = new WindowHost(services, window.StorageProvider, new Dialogs.SaveChangesDialogPrompt(window),
+        // The show computer's server, on a thread of its own (docs/plan-remote.md, step 7 part 4), and the window on it.
+        var (show, settingsError) = await ShowHost.CreateAsync(_loggerFactory, AppPaths.Default, _recentEvents);
+        var host = new WindowHost(show, window.StorageProvider, new Dialogs.SaveChangesDialogPrompt(window),
                                   _loggerFactory.CreateLogger<MainViewModel>());
         window.Host = host;
         await host.StartAsync(settingsError);

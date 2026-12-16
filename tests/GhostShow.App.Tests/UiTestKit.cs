@@ -42,13 +42,20 @@ static class Ui
 sealed class WindowRig : IDisposable
 {
     readonly string _config = Path.Combine(Path.GetTempPath(), "ghostshow-ui-tests", Guid.NewGuid().ToString("N"));
-    readonly ShowThreadProbe _probe = new(UiShowThread.Instance);
+    readonly ShowThreadProbe _probe;
 
     /// <param name="serialInputs">Serial inputs with a stand-in port, for tests of commands arriving.</param>
     /// <param name="settings">This computer's settings to start with.</param>
     /// <param name="setUp">Changes the show before the window opens, e.g. to give it input devices.</param>
-    public WindowRig(GhostShow.Inputs.SerialInputs? serialInputs = null, MachineSettings? settings = null, Action<ShowSession>? setUp = null)
+    /// <param name="serverOnItsOwnThread">
+    /// The server on a thread of its own, as in the app. Otherwise it's on the UI thread, so a test can look at
+    /// <see cref="Session"/> and the rest directly; on its own thread only through <see cref="ShowHost.InvokeAsync{T}"/>.
+    /// </param>
+    public WindowRig(GhostShow.Inputs.SerialInputs? serialInputs = null, MachineSettings? settings = null, Action<ShowSession>? setUp = null,
+                     bool serverOnItsOwnThread = false)
     {
+        IShowThread thread = serverOnItsOwnThread ? new DedicatedShowThread("test show") : UiShowThread.Instance;
+        _probe = new ShowThreadProbe(thread);
         // Built-in profiles: starting the window loads the full library, which replaces whatever the session had.
         Session = new ShowSession(new ShowEngine(), new FixtureProfileLibrary(FixtureProfileLoader.LoadBuiltIn()), NullLogger<ShowSession>.Instance);
         Rgb = new FixtureInstance { Name = "Entry LED", ProfileId = "generic/rgbw", ModeName = "5 channel (dimmer first)", StartAddress = 20 };
@@ -62,10 +69,11 @@ sealed class WindowRig : IDisposable
         Manager = new PlaybackManager(Session.Engine, Audio, new StopwatchClock());
         var services = new ShowServices(Session, new OutputManager(Session.Engine, NullLoggerFactory.Instance), Manager,
                                        new PlaybackLoop(Manager, NullLogger.Instance), Audio, settings ?? new MachineSettings(),
-                                       new AppPaths(_config), new RecentEventsLog(), _probe, UiShowThread.Instance, new NoAdapters(), serialInputs);
+                                       new AppPaths(_config), new RecentEventsLog(), _probe, thread, new NoAdapters(), serialInputs);
         Window = new MainWindow { Width = 1400, Height = 820 };
         // The server and the window on its connection, as the app has them (docs/plan-remote.md, step 7).
-        Host = new WindowHost(services, Window.StorageProvider, new Dialogs.SaveChangesDialogPrompt(Window), NullLogger<MainViewModel>.Instance);
+        var show = serverOnItsOwnThread ? Wait(ShowHost.OnAsync(services, NullLogger.Instance)) : ShowHost.On(services, NullLogger.Instance);
+        Host = new WindowHost(show, Window.StorageProvider, new Dialogs.SaveChangesDialogPrompt(Window), NullLogger<MainViewModel>.Instance);
         Window.Host = Host;
         Window.Show();
         var start = Host.StartAsync(null);
@@ -123,6 +131,15 @@ sealed class WindowRig : IDisposable
         }
         Assert.True(answered.IsCompleted, "The server didn't answer in 5 seconds.");
         Pump(30);   // what arrived before the answer is waiting to be applied
+    }
+
+    /// <summary>Lets the UI thread work until this is done (5 s at most), and returns what it gave.</summary>
+    public static T Wait<T>(Task<T> task)
+    {
+        var until = DateTime.UtcNow.AddSeconds(5);
+        while (!task.IsCompleted && DateTime.UtcNow < until) Pump(10);
+        Assert.True(task.IsCompleted, "Not done in 5 seconds.");
+        return task.GetAwaiter().GetResult();
     }
 
     /// <summary>Lets the UI thread catch up: layout, bindings, posted work.</summary>

@@ -18,7 +18,7 @@ namespace GhostShow.Server;
 /// <remarks>
 /// A window adds its screens on top (the desktop app's MainViewModel), telling the server the few things only it knows:
 /// the timeline open in its editor (<see cref="FocusedTimeline"/>), and how its screens follow another show
-/// (<see cref="ScreensFollowShow"/>). A host with no window ticks the server itself (see <see cref="StartAsync"/>).
+/// (<see cref="ScreensFollowShow"/>). <see cref="ShowHost"/> builds, starts and stops it on its thread.
 /// </remarks>
 public sealed class ShowServer
 {
@@ -131,8 +131,8 @@ public sealed class ShowServer
     }
 
     /// <summary>
-    /// Starts output and the serial inputs, then the refresh (<paramref name="refreshing"/>: a window's timer, or
-    /// <see cref="ServerTick.Start"/>), reopens the show used last (if it's still there), starts Remote Access if it was
+    /// Starts output and the serial inputs, then the refresh (<paramref name="refreshing"/>: <see cref="ServerTick.Start"/>,
+    /// or nothing in a test that ticks it itself), reopens the show used last (if it's still there), starts Remote Access if it was
     /// left on, and loads the full fixture library.
     /// </summary>
     public async Task StartAsync(Action refreshing)

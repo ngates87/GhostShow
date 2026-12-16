@@ -91,7 +91,7 @@ public sealed class LocalDiagnostics : IDiagnostics
         var ui = _probe.Snapshot();
         string uiResponsiveness = ui.Samples == 0
             ? "Measuring…"
-            : $"UI thread wait: p50 {ui.P50Ms:0.0} ms · p95 {ui.P95Ms:0.0} ms · max {ui.MaxMs:0.0} ms (last {ui.Samples / 10} s)";
+            : $"Show thread wait: p50 {ui.P50Ms:0.0} ms · p95 {ui.P95Ms:0.0} ms · max {ui.MaxMs:0.0} ms (last {ui.Samples / 10} s)";
 
         using var process = Process.GetCurrentProcess();
         string memory = $"Working set {process.WorkingSet64 / 1048576.0:0} MB · managed heap {GC.GetTotalMemory(false) / 1048576.0:0.0} MB · " +

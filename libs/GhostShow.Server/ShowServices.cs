@@ -15,7 +15,7 @@ namespace GhostShow.Server;
 /// The long-lived services the show computer runs on, created once at startup (<see cref="StartAsync"/>) and handed to
 /// the screens. None of them depend on a UI; the same set runs headless in the CLI.
 /// </summary>
-/// <param name="Thread">The thread the show is edited on (the desktop's UI thread, while it hosts the server).</param>
+/// <param name="Thread">The thread the show is edited on (one of its own: see <see cref="ShowHost"/>).</param>
 /// <param name="Probe">How quickly that thread responds.</param>
 public sealed record ShowServices(
     ShowSession Session,

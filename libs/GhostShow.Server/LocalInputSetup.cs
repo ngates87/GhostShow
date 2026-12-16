@@ -11,7 +11,7 @@ namespace GhostShow.Server;
 /// The show computer's serial ports, for the Inputs screen (here and on devices, see <see cref="IInputSetup"/>): which
 /// ports it has, which one each of the show's input devices is on (this computer's settings), and listening to them.
 /// Only ports picked for a device are opened, never probed; a port a DMX adapter has open isn't, and it says so. Called
-/// on the UI thread.
+/// on the show's thread.
 /// </summary>
 public sealed class LocalInputSetup : IInputSetup
 {
@@ -172,10 +172,10 @@ public sealed class LocalInputSetup : IInputSetup
         Publish();
     }
 
-    /// <summary>A port's status changed (the owner calls it, on the UI thread).</summary>
+    /// <summary>A port's status changed (the owner calls it, on the show's thread).</summary>
     public void Refresh() => Publish();
 
-    /// <summary>A device sent a command: shown on its card. On the UI thread.</summary>
+    /// <summary>A device sent a command: shown on its card. On the show's thread.</summary>
     public void OnCommand(Guid device, string command, DateTimeOffset at)
     {
         _lastReceived[device] = (command, at);
