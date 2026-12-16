@@ -246,6 +246,18 @@ public sealed partial class RemoteServer : IAsyncDisposable
         await RunConnectionAsync(new RemoteConnection(device, socket, (ip is { IsIPv4MappedToIPv6: true } ? ip.MapToIPv4() : ip)?.ToString() ?? "?", ReceivedAsync), stopping.Token);
     }
 
+    /// <summary>
+    /// The timeline the show computer's own window shows in its editor (it says so, as a device does), if a window is
+    /// connected: the one its transport and Space work. Safe from any thread.
+    /// </summary>
+    public Guid? WatchedByThisComputer
+    {
+        get
+        {
+            lock (_lock) return _connections.FirstOrDefault(c => c.IsLocal)?.Watching;
+        }
+    }
+
     /// <summary>The show computer's own window, as a device: an editor, not paired, and not among <see cref="Connected"/>.</summary>
     public static readonly PairedDevice ThisComputer = new() { Id = Guid.Empty, Name = "This computer", Role = RemoteRole.Editor };
 
@@ -487,7 +499,7 @@ public sealed partial class RemoteServer : IAsyncDisposable
     /// <summary>A device shows this timeline: it's loaded (so it can play), and the device gets its problems and status.</summary>
     string? Watch(RemoteConnection connection, Guid timeline)
     {
-        connection.Watching = timeline;
+        lock (_lock) connection.Watching = timeline;   // under the lock: WatchedByThisComputer reads it from any thread
         _host.Playback.Load(timeline);   // raises Compiled, which sends the device its problems
         SendHistory(connection);
         return null;

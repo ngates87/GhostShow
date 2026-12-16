@@ -64,11 +64,11 @@ sealed class WindowRig : IDisposable
                                        new PlaybackLoop(Manager, NullLogger.Instance), Audio, settings ?? new MachineSettings(),
                                        new AppPaths(_config), new RecentEventsLog(), _probe, UiShowThread.Instance, new NoAdapters(), serialInputs);
         Window = new MainWindow { Width = 1400, Height = 820 };
-        // The window works the show over its connection, as the app's does (docs/plan-remote.md, step 5).
-        ViewModel = new MainViewModel(services, Window.StorageProvider, new Dialogs.SaveChangesDialogPrompt(Window), NullLogger<MainViewModel>.Instance);
-        Window.DataContext = ViewModel;
+        // The server and the window on its connection, as the app has them (docs/plan-remote.md, step 7).
+        Host = new WindowHost(services, Window.StorageProvider, new Dialogs.SaveChangesDialogPrompt(Window), NullLogger<MainViewModel>.Instance);
+        Window.Host = Host;
         Window.Show();
-        var start = ViewModel.StartAsync(null);
+        var start = Host.StartAsync(null);
         Pump(300);
         ViewModel.ShowEditor();
         Editor.PixelsPerSecond = 60;
@@ -83,7 +83,11 @@ sealed class WindowRig : IDisposable
     /// <summary>The open timeline's transport status.</summary>
     public PlaybackStatus Status => Manager.StatusOf(Editor.SelectedTimeline!.Id);
     public MainWindow Window { get; }
-    public MainViewModel ViewModel { get; }
+    public WindowHost Host { get; }
+
+    /// <summary>The server: what a test does as a device, or as the show computer's own things, goes to it.</summary>
+    public ShowServer Server => Host.Server;
+    public MainViewModel ViewModel => Host.ViewModel;
     public TimelineEditorViewModel Editor => ViewModel.Timeline;
     public TimelineTrack Lighting => Shown.Project.Timelines[0].Tracks[0];
 
@@ -220,11 +224,28 @@ sealed class WindowRig : IDisposable
         return All(Canvas.LastMenu?.Items ?? throw new InvalidOperationException("No menu is open.")).First(i => i.Header as string == header);
     }
 
+    /// <summary>The close warning, once it's open (closing asks the show's thread what's live first).</summary>
+    public Dialogs.CloseDialog? CloseDialog()
+    {
+        var until = DateTime.UtcNow.AddSeconds(5);
+        Dialogs.CloseDialog? dialog;
+        while ((dialog = Window.OwnedWindows.OfType<Dialogs.CloseDialog>().FirstOrDefault()) is null && DateTime.UtcNow < until) Pump(10);
+        return dialog;
+    }
+
     public void Dispose()
     {
-        Window.Close();
-        // The close warning, shown every time: answered "Close" (without saving), so the window shuts down.
-        foreach (var dialog in Window.OwnedWindows.OfType<Dialogs.CloseDialog>().ToList()) dialog.Close(SaveChoice.DontSave);
+        if (Window.IsVisible)
+        {
+            bool closed = false;
+            Window.Closed += (_, _) => closed = true;
+            Window.Close();
+            // The close warning, shown every time once the show's thread has said what's live: answered "Close" (without
+            // saving), so the window shuts down; then the server has stopped before the next test starts.
+            CloseDialog()?.Close(SaveChoice.DontSave);
+            var until = DateTime.UtcNow.AddSeconds(5);
+            while (!closed && DateTime.UtcNow < until) Pump(10);
+        }
         Audio.Dispose();
         _probe.Dispose();
         if (Directory.Exists(_config)) Directory.Delete(_config, recursive: true);

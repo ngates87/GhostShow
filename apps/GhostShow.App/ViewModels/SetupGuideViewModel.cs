@@ -2,7 +2,6 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GhostShow.Core.Engine;
-using GhostShow.Core.Storage;
 using GhostShow.Core.Timeline;
 
 namespace GhostShow.App.ViewModels;
@@ -32,12 +31,13 @@ public sealed partial class SetupStepViewModel(string title, string hint, string
 public sealed partial class SetupGuideViewModel : ObservableObject
 {
     readonly ShowSession _session;
-    readonly MachineSettings _settings;
+    readonly Func<int, bool> _hasAdapter;
 
-    public SetupGuideViewModel(ShowSession session, MachineSettings settings, Action<Page> goTo, Action editChannels)
+    /// <param name="hasAdapter">Whether a universe goes to a DMX adapter rather than the simulator: the show computer's own hardware.</param>
+    public SetupGuideViewModel(ShowSession session, Func<int, bool> hasAdapter, Action<Page> goTo, Action editChannels)
     {
         _session = session;
-        _settings = settings;
+        _hasAdapter = hasAdapter;
         Adapter = new("Connect a DMX adapter", "Optional: skip it to design without hardware (output goes to the simulator).", "DMX setup", () => goTo(Page.DmxSetup));
         Fixtures = new("Patch your fixtures", "Add the lights and effects, with their DMX addresses.", "Fixtures", () => goTo(Page.Fixtures));
         Channels = new("Give a lighting track its channels", "Pick which fixtures the track controls; then add Level Control clips.", "Channels…", editChannels);
@@ -74,7 +74,7 @@ public sealed partial class SetupGuideViewModel : ObservableObject
     public void Refresh()
     {
         var project = _session.Project;
-        Adapter.IsDone = project.Universes.Any(u => _settings.FindOutput(u.Number) is { } device && device is not SimulatorDeviceConfig);
+        Adapter.IsDone = project.Universes.Any(u => _hasAdapter(u.Number));
         Fixtures.IsDone = _session.Patch.Fixtures.Count > 0;
         Channels.IsDone = project.Timelines.SelectMany(t => t.Tracks).Any(t => t.Kind == TrackKind.Lighting && t.Channels.Count > 0);
         IsVisible = OnTimeline && !_dismissed && !(Fixtures.IsDone && Channels.IsDone);

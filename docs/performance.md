@@ -94,10 +94,19 @@ the simulator), once with the window on the server directly and once over its co
 | Window | First 30 s (starting): p95 / max | Steady, last 60 s: p50 / p95 / max |
 |---|---|---|
 | On the server directly | 82.1 / 899 ms | 0.0 / 0.2 / 89.9 ms |
-| Over its connection | 41.3 / 1,166 ms | 0.0 / 0.2 / 5.0 ms |
+| Over its connection (flawed: see below) | 41.3 / 1,166 ms | 0.0 / 0.2 / 5.0 ms |
+| Over its connection, run again (step 7 part 3) | 607.2 / 1,430 ms | 0.0 / 0.1 / 13.0 ms |
 
-Working over the connection costs the UI thread nothing measurable while playing and editing every 2 s: each edit's
-round trip happens off it. The long waits are start-up (loading the show, the first connection's warm-up).
+The first run over the connection didn't measure what it said: the load test built its busy show straight in the
+server's session, behind the connection's back, so the window kept the empty new show and its edits found nothing to
+move. Now the load test sends the show through the server (`ShowFiles.UseAsync`, as an import does), the window
+receives it like any other, and every 2 s an edit goes to the server (8,666 lighting points to pick from).
+
+Working over the connection costs the UI thread nothing measurable once the show is open, while playing and editing
+every 2 s: each edit's round trip happens off it. Opening the show costs more than on the server directly: the window
+now loads its own copy of the 2,000 fades, and the server, still on the UI thread, compiles its own. All of the
+first 30 s's long waits are in its first few seconds; the server on its own thread (step 7 part 4) takes its half off
+the UI thread.
 
 ## Soak tests
 

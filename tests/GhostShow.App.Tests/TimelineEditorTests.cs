@@ -149,7 +149,18 @@ sealed class TimelineRig : IDisposable
     {
         Audio.Dispose();
         _probe.Dispose();
-        if (Directory.Exists(_configDirectory)) Directory.Delete(_configDirectory, recursive: true);
+        // A sound added in a test is still being read for its waveform, in the background, for a moment after.
+        for (int attempt = 1; Directory.Exists(_configDirectory); attempt++)
+        {
+            try
+            {
+                Directory.Delete(_configDirectory, recursive: true);
+            }
+            catch (IOException) when (attempt < 50)
+            {
+                Thread.Sleep(20);
+            }
+        }
     }
 }
 

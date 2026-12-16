@@ -50,8 +50,9 @@ public class NativeClientTests
         var remote = rig.ViewModel.Remote;
         remote.Port = FreePort();
         Await(remote.SetEnabledAsync(true).ContinueWith(_ => true));
+        WindowRig.Pump(50);   // the screen hears of it from the show's thread
         Assert.True(remote.IsOn, remote.Status);
-        string origin = $"http://127.0.0.1:{remote.Server.Port}";
+        string origin = $"http://127.0.0.1:{rig.Server.Remote.Server.Port}";
         using var http = new HttpClient();
         var paired = Await(http.PostAsync($"{origin}/api/pair", new StringContent($$"""{"pin":"{{remote.Pin}}","name":"This computer"}""", Encoding.UTF8, "application/json")));
         string token = JsonNode.Parse(Await(paired.Content.ReadAsStringAsync()))!["token"]!.GetValue<string>();
@@ -81,7 +82,7 @@ public class NativeClientTests
 
         // Playing on the show computer shows here.
         var main = rig.Session.Project.Timelines[0].Id;
-        rig.ViewModel.ShowPlayback.Play(main);
+        rig.Server.Playback.Play(main);
         Until(() => show.Playback.StatusOf(main).State == Core.Playback.TransportState.Playing, "the copy hears it's playing");
         Assert.True(statuses > 0);
 
@@ -95,7 +96,7 @@ public class NativeClientTests
         using var rig = new WindowRig();
         var remote = rig.ViewModel.Remote;
         Assert.False(remote.IsOn);
-        var show = new RemoteShow(WindowConnection.To(remote.Show), FixtureProfileLoader.LoadBuiltIn());
+        var show = new RemoteShow(WindowConnection.To(rig.Server.Remote), FixtureProfileLoader.LoadBuiltIn());
         int arrived = 0;
         show.Arrived += _ => arrived++;
         using var stop = new CancellationTokenSource();

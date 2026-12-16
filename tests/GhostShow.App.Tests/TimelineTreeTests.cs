@@ -320,10 +320,9 @@ public class SetupGuideTests : IDisposable
     [Fact]
     public void The_guide_shows_on_the_timeline_until_fixtures_are_patched_and_a_lighting_track_has_channels()
     {
-        var settings = new Core.Storage.MachineSettings();
         Core.Engine.ShowSession session = _rig.Session;
         Page? went = null;
-        var guide = new SetupGuideViewModel(session, settings, page => went = page, () => { }) { OnTimeline = true };
+        var guide = new SetupGuideViewModel(session, _ => false, page => went = page, () => { }) { OnTimeline = true };
 
         guide.Refresh();
         Assert.True(guide.IsVisible);
@@ -344,7 +343,7 @@ public class SetupGuideTests : IDisposable
     [Fact]
     public void Dismissing_hides_the_guide_until_another_show_is_opened()
     {
-        var guide = new SetupGuideViewModel(_rig.Session, new Core.Storage.MachineSettings(), _ => { }, () => { }) { OnTimeline = true };
+        var guide = new SetupGuideViewModel(_rig.Session, _ => false, _ => { }, () => { }) { OnTimeline = true };
         guide.Refresh();
 
         guide.DismissCommand.Execute(null);

@@ -391,8 +391,10 @@ Small steps; each one leaves the app working.
       6. **The switch flipped (2026-12-13):** the window works the show over its connection by default (the app and
          the UI tests); `GHOSTSHOW_WINDOW=direct` brought back the direct path until step 7 deleted it. All 306 UI
          tests pass both ways. The UI load test before and after, on the real window (2026-12-15, on an empty
-         settings folder so no real adapter was used): steady p95 0.2 ms both ways, and the longest wait once started
-         was shorter over the connection (5 ms against 90 ms). See
+         settings folder so no real adapter was used): steady p95 0.2 ms both ways. That run over the connection was
+         flawed: the load test built its busy show behind the connection's back, so the window never had it. Run again
+         in step 7 part 3 with the show sent as any other: steady p95 0.1 ms and longest wait 13 ms, but a slower
+         start (the window loads the 2,000 fades itself). See
          [performance.md](performance.md#working-the-show-over-the-connection).
 6. **Move the other screens, one at a time** (proposed 2026-11-07 to be done through one shared main view, ahead of
    steps 4 and 5: [plan-shared-view.md](plan-shared-view.md)):
@@ -414,10 +416,17 @@ Small steps; each one leaves the app working.
       keeps only what a page does (its title, `?open=`, Ctrl+S), and `BrowserShellViewModel` only a device's File
       menu by name, until the show library makes File the same everywhere. The browser build compiles; it hasn't
       been tried in a browser since (the WebAssembly tools aren't on this computer yet).
-   3. **This computer's own things over its connection.** The window stops reaching into the server: what only the
-      show computer's window may do is a command accepted only on its own connection (its keys, opening and saving by
-      folder, importing a VenueMagic project, closing the show, Remote Access, its panel widths). Afterwards
-      `MainViewModel` has no `ShowServer`, only its connection, so the window could be a separate program.
+   3. **This computer's own things beside its connection (done 2026-12-15).** The window stops reaching into the
+      server. What only the show computer's window may do (its keys, opening and saving by folder, Home's recent
+      shows, importing a VenueMagic project, Remote Access, its panel widths, whether a universe has an adapter) is
+      `IThisComputer`: in-process, each call run on the show's thread and each change raised on the UI thread
+      (`LocalThisComputer`). `MainViewModel` has only its connection and that, so the window could be a separate
+      program: `IThisComputer` would become commands accepted only on its own connection. `WindowHost` builds the
+      server and the window on it, ticks the server, says what closing would stop and shuts down; the app and the UI
+      tests both use it. A show replaced by a device (`ShowReplacedElsewhere`) shows the editor and the setup guide
+      again; the window's own replacements do that themselves. The UI load test now sends its busy show through the
+      server, as a device's would arrive (it used to build it in the server's session, unseen by the window): steady
+      p50 0.0, p95 0.1, max 13 ms.
    4. **The server on its own thread.** `ShowHost` (GhostShow.Server) builds the services on a `DedicatedShowThread`
       and ticks itself (`ServerTick.Start`); the UI thread only draws. The UI load test before and after.
    5. **The server without a window.** Closing the window leaves the show running, with a tray icon: Open GhostShow

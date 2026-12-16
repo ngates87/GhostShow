@@ -27,6 +27,17 @@ public partial class MainWindow : Window
         };
     }
 
+    /// <summary>The server and this window's model on it, once started (closing stops them).</summary>
+    public WindowHost? Host
+    {
+        get;
+        set
+        {
+            field = value;
+            DataContext = value?.ViewModel;
+        }
+    }
+
     RemoteWindow? _remote;
 
     /// <summary>View → Remote Access… (or the menu bar's indicator): one window, brought to the front if it's open.</summary>
@@ -68,17 +79,17 @@ public partial class MainWindow : Window
     /// </summary>
     async void OnClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (_outputStopped || DataContext is not MainViewModel viewModel) return;
+        if (_outputStopped || Host is not { } host) return;
         e.Cancel = true;   // decided asynchronously below; Close() is called again once it's safe
         if (_closing) return;   // already asking, or already shutting down
         _closing = true;
-        if (!await viewModel.ConfirmCloseAsync())
+        if (!await host.ViewModel.ConfirmCloseAsync(await host.DescribeClosingAsync()))
         {
             _closing = false;
             return;
         }
         IsEnabled = false;
-        await viewModel.ShutdownAsync();
+        await host.ShutdownAsync();
         _outputStopped = true;
         Close();
     }

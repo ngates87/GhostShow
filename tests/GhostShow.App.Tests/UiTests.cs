@@ -26,7 +26,7 @@ public class UiTests
     static TimeSpan S(double seconds) => TimeSpan.FromSeconds(seconds);
 
     /// <summary>Saving and opening finish off the UI thread, so the test keeps the UI running until they have.</summary>
-    static string? Finish(Task<string?> command)
+    static T Finish<T>(Task<T> command)
     {
         while (!command.IsCompleted) WindowRig.Pump(20);
         return command.Result;
@@ -89,24 +89,24 @@ public class UiTests
     public Task A_show_made_on_a_device_can_be_named_renamed_and_opened_again() => Ui.Run(() =>
     {
         using var rig = new WindowRig();
-        var app = rig.ViewModel;
-        rig.ViewModel.Files.MarkDirty();
-        Assert.NotNull(Finish(app.NewShowForDeviceAsync(discardUnsaved: false)));   // it was never saved: the person has to agree
+        var files = rig.Server.Files;   // what a device's File menu asks the server for
+        files.MarkDirty();
+        Assert.NotNull(Finish(files.NewForDeviceAsync(discardUnsaved: false)));   // it was never saved: the person has to agree
 
-        Assert.Null(Finish(app.NewShowForDeviceAsync(discardUnsaved: true)));
-        Assert.Null(Finish(app.SaveShowAsForDeviceAsync("Scares")));
+        Assert.Null(Finish(files.NewForDeviceAsync(discardUnsaved: true)));
+        Assert.Null(Finish(files.SaveAsByNameAsync("Scares")));
         Assert.Equal("Scares", rig.Session.Project.Name);
-        Assert.Equal(["Scares"], app.SavedShowsForDevice());
-        Assert.NotNull(Finish(app.SaveShowAsForDeviceAsync("Again")));   // it has a name now: Rename is for that
+        Assert.Equal(["Scares"], files.SavedShows());
+        Assert.NotNull(Finish(files.SaveAsByNameAsync("Again")));   // it has a name now: Rename is for that
 
-        Assert.Null(Finish(app.RenameShowForDeviceAsync("Big scares")));
-        Assert.Equal(["Big scares"], app.SavedShowsForDevice());
+        Assert.Null(Finish(files.RenameAsync("Big scares")));
+        Assert.Equal(["Big scares"], files.SavedShows());
         Assert.Equal("Big scares", Path.GetFileName(rig.Session.ShowFolder));
 
-        Assert.Null(Finish(app.NewShowForDeviceAsync(discardUnsaved: false)));
+        Assert.Null(Finish(files.NewForDeviceAsync(discardUnsaved: false)));
         Assert.Null(rig.Session.ShowFolder);
-        Assert.NotNull(Finish(app.SaveShowAsForDeviceAsync("big SCARES")));   // that name is taken, and nothing is overwritten
-        Assert.Null(Finish(app.OpenShowForDeviceAsync("Big scares", discardUnsaved: true)));
+        Assert.NotNull(Finish(files.SaveAsByNameAsync("big SCARES")));   // that name is taken, and nothing is overwritten
+        Assert.Null(Finish(files.OpenByNameAsync("Big scares", discardUnsaved: true)));
         Assert.Equal("Big scares", rig.Session.Project.Name);
     });
 
@@ -118,8 +118,8 @@ public class UiTests
     public Task A_device_cant_name_a_show_outside_the_shows_folder(string name) => Ui.Run(() =>
     {
         using var rig = new WindowRig();
-        Assert.NotNull(Finish(rig.ViewModel.SaveShowAsForDeviceAsync(name)));
-        Assert.NotNull(Finish(rig.ViewModel.OpenShowForDeviceAsync(name, discardUnsaved: true)));
+        Assert.NotNull(Finish(rig.Server.Files.SaveAsByNameAsync(name)));
+        Assert.NotNull(Finish(rig.Server.Files.OpenByNameAsync(name, discardUnsaved: true)));
         Assert.Null(rig.Session.ShowFolder);
     });
 
@@ -809,10 +809,11 @@ public class UiTests
         }
         remote.Port = 20000 + Random.Shared.Next(20000);
         Await(remote.SetEnabledAsync(true));
+        WindowRig.Pump(50);   // the screen hears of it from the show's thread
         Assert.True(remote.IsOn);
         Assert.Equal("Remote on", remote.ConnectedLabel);
 
-        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{remote.Server.Port}/") };
+        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{rig.Server.Remote.Server.Port}/") };
         var pairing = http.PostAsync("api/pair", new StringContent($$"""{"pin":"{{remote.Pin}}","name":"Stage iPad","role":"operator"}""", System.Text.Encoding.UTF8, "application/json"));
         Await(pairing);
         Assert.True(pairing.Result.IsSuccessStatusCode);
@@ -825,6 +826,7 @@ public class UiTests
         Assert.Empty(remote.Devices);
 
         Await(remote.SetEnabledAsync(false));
+        WindowRig.Pump(50);
         Assert.False(remote.IsOn);
     });
 
@@ -848,11 +850,11 @@ public class UiTests
         remote.Port = 20000 + Random.Shared.Next(20000);
         Await(remote.SetEnabledAsync(true).ContinueWith(_ => true));
 
-        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{remote.Server.Port}/") };
+        using var http = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{rig.Server.Remote.Server.Port}/") };
         var paired = Await(http.PostAsync("api/pair", new StringContent($$"""{"pin":"{{remote.Pin}}","name":"iPad"}""", System.Text.Encoding.UTF8, "application/json")));
         var token = System.Text.Json.Nodes.JsonNode.Parse(Await(paired.Content.ReadAsStringAsync()))!["token"]!.GetValue<string>();
         using var socket = new System.Net.WebSockets.ClientWebSocket();
-        Await(socket.ConnectAsync(new Uri($"ws://127.0.0.1:{remote.Server.Port}/api/live?token={token}"), CancellationToken.None).ContinueWith(_ => true));
+        Await(socket.ConnectAsync(new Uri($"ws://127.0.0.1:{rig.Server.Remote.Server.Port}/api/live?token={token}"), CancellationToken.None).ContinueWith(_ => true));
         var buffer = new byte[1 << 20];
         int id = 0;
         string Command(string action, string? name = null, Guid? value = null)
@@ -894,7 +896,7 @@ public class UiTests
     public Task Closing_says_what_is_still_live() => Ui.Run(() =>
     {
         using var rig = new WindowRig();
-        var warning = rig.ViewModel.DescribeClosing();
+        var warning = Finish(rig.Host.DescribeClosingAsync());
         Assert.False(warning.IsLive);
         Assert.False(warning.HasUnsavedChanges);
 
@@ -902,9 +904,9 @@ public class UiTests
         rig.Session.Engine.SetChannel(1, 300, 5);     // no fixture there
         var main = rig.Editor.SelectedTimeline!;
         rig.ViewModel.Playback.Launch(main);
-        rig.ViewModel.Files.MarkDirty();
+        rig.Server.Files.MarkDirty();
         WindowRig.Pump(200);
-        warning = rig.ViewModel.DescribeClosing();
+        warning = Finish(rig.Host.DescribeClosingAsync());
         Assert.Equal(["Fog"], warning.LitFixtures);
         Assert.Equal(1, warning.OtherLitChannels);
         Assert.Equal(["Main"], warning.Playing);
@@ -912,7 +914,7 @@ public class UiTests
 
         rig.ViewModel.Playback.Show.Pause(main.Id);
         WindowRig.Pump(200);
-        warning = rig.ViewModel.DescribeClosing();
+        warning = Finish(rig.Host.DescribeClosingAsync());
         Assert.Empty(warning.Playing);
         Assert.Equal(["Main"], warning.Paused);
     });
@@ -927,7 +929,7 @@ public class UiTests
         WindowRig.Pump(200);
 
         rig.Window.Close();
-        var dialog = Assert.Single(rig.Window.OwnedWindows.OfType<Dialogs.CloseDialog>());
+        var dialog = Assert.IsType<Dialogs.CloseDialog>(rig.CloseDialog());
         WindowRig.Pump(50);
         var text = string.Join("\n", dialog.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
         Assert.Contains("The show is still live", text);

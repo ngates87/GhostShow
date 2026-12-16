@@ -10,9 +10,9 @@ using Microsoft.Extensions.Logging;
 namespace GhostShow.App;
 
 /// <summary>
-/// Composition root: starts the show computer's side (<see cref="ShowServices"/>, from GhostShow.Server) and wires it
-/// to the window. The window appears at once; machine settings and the profile library load asynchronously, so nothing
-/// slow runs on the UI thread.
+/// Composition root: starts the show computer's side (<see cref="ShowServices"/>, from GhostShow.Server), and the
+/// server and the window on it (<see cref="WindowHost"/>). The window appears at once; machine settings and the
+/// profile library load asynchronously, so nothing slow runs on the UI thread.
 /// </summary>
 public partial class App : Application
 {
@@ -52,14 +52,14 @@ public partial class App : Application
         // The show computer's side, hosted here on the UI thread for now (docs/plan-remote.md, step 4).
         var (services, settingsError) = await ShowServices.StartAsync(_loggerFactory, AppPaths.Default, _recentEvents, UiShowThread.Instance);
         _services = services;
-        var viewModel = new MainViewModel(services, window.StorageProvider, new Dialogs.SaveChangesDialogPrompt(window),
-                                          _loggerFactory.CreateLogger<MainViewModel>());
-        window.DataContext = viewModel;
-        await viewModel.StartAsync(settingsError);
+        var host = new WindowHost(services, window.StorageProvider, new Dialogs.SaveChangesDialogPrompt(window),
+                                  _loggerFactory.CreateLogger<MainViewModel>());
+        window.Host = host;
+        await host.StartAsync(settingsError);
 
         if (UiLoadTest.IsRequested)
         {
-            var loadTest = new UiLoadTest(viewModel, services, _loggerFactory.CreateLogger<UiLoadTest>());
+            var loadTest = new UiLoadTest(host, _loggerFactory.CreateLogger<UiLoadTest>());
             window.Closing += (_, _) => loadTest.Dispose();
             await loadTest.StartAsync();
         }
