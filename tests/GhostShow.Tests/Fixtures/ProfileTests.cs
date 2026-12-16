@@ -216,7 +216,9 @@ public class QlcFixtureImporterTests
     [Fact]
     public void Every_installed_QLC_plus_fixture_imports()
     {
-        string? directory = AppPaths.QlcPlusFixtureDirectories.FirstOrDefault(Directory.Exists);
+        // QLC+'s per-user folder can be there, with a few fixtures or none, without QLC+: only a whole library is tested.
+        string? directory = AppPaths.QlcPlusFixtureDirectories.FirstOrDefault(d =>
+            Directory.Exists(d) && Directory.EnumerateFiles(d, "*.qxf", SearchOption.AllDirectories).Take(1000).Count() == 1000);
         Assert.SkipWhen(directory is null, "QLC+ isn't installed on this machine.");
         var profiles = new List<FixtureProfile>();
         var errors = new List<ProfileLoadError>();

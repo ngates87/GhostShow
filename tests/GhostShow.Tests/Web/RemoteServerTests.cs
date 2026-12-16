@@ -394,9 +394,12 @@ public sealed partial class RemoteServerTests : IAsyncLifetime
         using var socket = await ConnectAsync(await PairAsync());
         await NextAsync(socket, "hello");
 
+        // Reading while it stops, as a device does: the server waits a moment for the device to answer its close, then
+        // drops the connection, and on Windows a dropped connection loses what arrived but wasn't read yet.
+        var reading = Assert.ThrowsAsync<InvalidOperationException>(() => NextAsync(socket, "never"));
         await _server.StopAsync();
 
-        var closed = await Assert.ThrowsAsync<InvalidOperationException>(() => NextAsync(socket, "never"));
+        var closed = await reading;
         Assert.Contains("1001", closed.Message);
         Assert.Contains("stopped", closed.Message);
     }

@@ -139,7 +139,7 @@ public class SerialInputServiceTests : IDisposable
         service.Start("COM6", 115200);   // closes the port mid-read, as picking a new speed does
 
         await Eventually.True(() => service.Status is { State: SerialInputState.Listening, BaudRate: 115200 } && opens == 2, "it listens at the new speed");
-        await Task.Delay(100);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
         Assert.Equal(SerialInputState.Listening, service.Status.State);   // the old listener ended quietly, without a fault
     }
 
