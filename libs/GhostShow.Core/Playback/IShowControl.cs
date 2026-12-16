@@ -64,7 +64,10 @@ public interface IShowControl
     /// <summary>Opens a show from the shows folder by name. The show open now is treated as in <see cref="NewShowAsync"/>.</summary>
     Task<string?> OpenShowAsync(string name, bool discardUnsaved);
 
-    /// <summary>A show's first save: names it and saves it in the shows folder. After this it saves itself.</summary>
+    /// <summary>
+    /// Save As, in the shows folder: a show's first save names it and saves it there (after which it saves itself); a
+    /// saved show is copied there under the name, and the copy opened.
+    /// </summary>
     Task<string?> SaveShowAsAsync(string name);
 
     /// <summary>Renames the open show and its folder.</summary>

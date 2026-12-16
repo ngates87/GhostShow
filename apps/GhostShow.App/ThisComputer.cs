@@ -31,7 +31,10 @@ public interface IThisComputer
     /// <summary>A device asked to open a timeline: the window's editor shows it, so the transport works it.</summary>
     event Action<Guid>? OpenRequested;
 
-    /// <summary>A new, empty show (unsaved changes must have been dealt with).</summary>
+    /// <summary>
+    /// A new, empty show. The open show is saved first if it has a name; one never saved is lost, so the window asks
+    /// first (as it does for <see cref="OpenAsync"/> and <see cref="ImportVenueMagicAsync"/>).
+    /// </summary>
     Task NewAsync();
 
     /// <summary>Opens a show folder, or an older single-file show; false if it couldn't (said as a <see cref="Problem"/>).</summary>
@@ -40,7 +43,7 @@ public interface IThisComputer
     /// <summary>Saves where it's saved (only for a show that has a folder: see <see cref="ShowFilesState.NeedsFirstSave"/>).</summary>
     Task SaveAsync();
 
-    /// <summary>Saves it in this place: an empty folder as it is, anywhere else in a new folder named after the show.</summary>
+    /// <summary>Save to Folder: an empty folder as it is, anywhere else in a new folder named after the show.</summary>
     Task SaveAsAsync(string pickedFolder);
 
     /// <summary>Copies the sounds the show uses from outside its folder into it.</summary>

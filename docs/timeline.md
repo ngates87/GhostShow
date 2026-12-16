@@ -31,10 +31,13 @@ To export or back up a show, copy or zip the whole folder.
   is kept and reported.
 - **Files it can't use** (invalid JSON, or written by a newer version) are skipped when opening and listed; the rest of
   the show opens. Folders starting with a dot are ignored.
-- **Older single-file shows** (a `.json` from earlier versions) open with Open ▾ → Older single-file show. Save then
-  asks for a folder; the old file is never changed. Timeline names that aren't valid file names are adjusted.
-- **Saving somewhere new** (Save As): pick an empty folder to use it as the show folder; pick any other folder and a
-  new folder named after the show is made inside it.
+- **Older single-file shows** (a `.json` from earlier versions) open with File → Open Older Show File. Save then
+  asks for a name; the old file is never changed. Timeline names that aren't valid file names are adjusted.
+- **Saving by name** (every device): a new show's first Save asks for a name and keeps it in the library,
+  Documents/GhostShow on the show computer. Save As… copies a saved show there under another name and opens the copy;
+  Rename… renames the show and its folder.
+- **Saving somewhere else** (File → Save to Folder…, the show computer's): pick an empty folder to use it as the show
+  folder; pick any other folder and a new folder named after the show is made inside it.
 
 ## Model
 

@@ -47,11 +47,12 @@
         <!-- Shortcut keys shown in the menus are handled by the window (file, view) or the timeline screen (editing,
              Space for play/pause), so they work whether or not the menu is open. -->
         <Menu>
+        <!-- The same on every device, by name in the show computer's library (Documents/GhostShow); the show computer
+             adds its folders and files. -->
         <MenuItem Header="_File" IsVisible="{Binding IsEditor}">
           <MenuItem Header="_New Show" InputGesture="Ctrl+N" Command="{Binding NewCommand}" />
           <MenuItem Header="_Open Show…" InputGesture="Ctrl+O" Command="{Binding OpenCommand}" ToolTip.Tip="Home: the shows on the show computer" />
           <MenuItem Header="Open Show _Folder…" Command="{Binding OpenFolderCommand}" IsVisible="{Binding IsShowComputer}" />
-          <MenuItem Header="_Import VenueMagic Project…" Command="{Binding ImportVenueMagicCommand}" IsVisible="{Binding IsShowComputer}" />
           <MenuItem Header="Open _Recent" Classes="recentRoot" ItemsSource="{Binding RecentShows}" IsEnabled="{Binding !!RecentShows.Count}" IsVisible="{Binding IsShowComputer}">
             <MenuItem.Styles>
               <Style Selector="MenuItem:not(.recentRoot)" x:DataType="vm:RecentShowRow">
@@ -63,10 +64,14 @@
             </MenuItem.Styles>
           </MenuItem>
           <MenuItem Header="Open Older Show _File (.json)…" Command="{Binding OpenOldShowCommand}" IsVisible="{Binding IsShowComputer}" />
+          <MenuItem Header="_Import VenueMagic Project…" Command="{Binding ImportVenueMagicCommand}" IsVisible="{Binding IsShowComputer}" />
           <Separator />
           <MenuItem Header="_Save" InputGesture="Ctrl+S" Command="{Binding SaveCommand}" />
-          <MenuItem Header="Save _As…" InputGesture="Ctrl+Shift+S" Command="{Binding SaveAsCommand}" IsVisible="{Binding IsShowComputer}" />
-          <MenuItem Header="_Rename…" Command="{Binding RenameCommand}" IsVisible="{Binding !IsShowComputer}" />
+          <MenuItem Header="Save _As…" InputGesture="Ctrl+Shift+S" Command="{Binding SaveAsCommand}"
+                    ToolTip.Tip="Saves a copy under another name and opens it (a show never saved is simply named)" />
+          <MenuItem Header="Save to Fol_der…" Command="{Binding SaveToFolderCommand}" IsVisible="{Binding IsShowComputer}"
+                    ToolTip.Tip="Save the show as a folder anywhere on this computer, rather than by name in Documents/GhostShow" />
+          <MenuItem Header="Renam_e…" Command="{Binding RenameCommand}" />
           <MenuItem Header="Copy _Audio Into Show Folder" Command="{Binding CollectAudioCommand}" IsVisible="{Binding IsShowComputer}"
                     ToolTip.Tip="Copies sounds the show uses from elsewhere (another drive, Google Drive, …) into its audio folder, so the folder holds everything and plays from the local disk" />
           <Separator IsVisible="{Binding IsShowComputer}" />

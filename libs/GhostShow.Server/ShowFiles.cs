@@ -320,10 +320,29 @@ public sealed class ShowFiles : IDisposable
     public async Task<string?> DuplicateAsync(string name, string copyName)
     {
         if (TimelineNames.Problem(name) is { } invalid) return invalid;
-        if (TimelineNames.Problem(copyName) is { } invalidCopy) return invalidCopy;
         string folder = Path.GetFullPath(Path.Combine(_paths.ShowsDirectory, name));
         if (!ShowFolderStore.IsShowFolder(folder)) return $"There's no show called {name} any more.";
-        if (NameIsTaken(_paths.ShowsDirectory, copyName)) return $"There's already a show called {copyName}.";
+        if (await CopyAsync(folder, name, copyName) is { } problem) return problem;
+        Say($"Copied {name} to {copyName}.");
+        return null;
+    }
+
+    /// <summary>
+    /// Copies a show folder into the shows folder as <paramref name="copyName"/> (the open show's latest changes saved
+    /// first). Null when it's done, otherwise why not.
+    /// </summary>
+    async Task<string?> CopyAsync(string folder, string name, string copyName)
+    {
+        if (TimelineNames.Problem(copyName) is { } invalidCopy) return invalidCopy;
+        try
+        {
+            Directory.CreateDirectory(_paths.ShowsDirectory);
+            if (NameIsTaken(_paths.ShowsDirectory, copyName)) return $"There's already a show called {copyName}.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return $"Couldn't use {_paths.ShowsDirectory}: {ex.Message}";
+        }
         bool open = IsOpen(folder);
         if (open && IsDirty && !await WriteAsync(folder: null)) return $"Couldn't save {name} first, so it wasn't copied: see the show computer.";
 
@@ -351,7 +370,6 @@ public sealed class ShowFiles : IDisposable
         {
             if (open) _saveGate.Release();
         }
-        Say($"Copied {name} to {copyName}.");
         return null;
     }
 
@@ -386,7 +404,7 @@ public sealed class ShowFiles : IDisposable
     {
         if (await ReadyToLeaveAsync(discardUnsaved) is { } problem) return problem;
         await NewAsync();
-        Say("New show, started from a device.");
+        Say("New show.");
         return null;
     }
 
@@ -401,10 +419,21 @@ public sealed class ShowFiles : IDisposable
         return _session.ShowFolder == folder ? null : $"Couldn't open {name}: see the show computer.";
     }
 
+    /// <summary>
+    /// Save As, by name in the shows folder. A show that was never saved is saved there under that name, and saves
+    /// itself from then on. A saved one is copied there (its latest changes first) and the copy is opened, so work
+    /// goes on in the copy and the original stays as it was saved.
+    /// </summary>
     public async Task<string?> SaveAsByNameAsync(string name)
     {
-        if (!NeedsFirstSave) return "This show is already saved. Use Rename to change its name.";
         if (TimelineNames.Problem(name) is { } invalid) return invalid;
+        if (!NeedsFirstSave && _session.ShowFolder is { } current)
+        {
+            if (await CopyAsync(current, ShowName, name) is { } problem) return problem;
+            string copy = Path.GetFullPath(Path.Combine(_paths.ShowsDirectory, name));
+            await OpenAsync(copy);
+            return _session.ShowFolder == copy ? null : $"Couldn't open {name}: see the show computer.";
+        }
         try
         {
             Directory.CreateDirectory(_paths.ShowsDirectory);
@@ -466,10 +495,11 @@ public sealed class ShowFiles : IDisposable
         Directory.EnumerateFileSystemEntries(folder).Any(entry => string.Equals(Path.GetFileName(entry), name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
-    /// A saved show is simply saved, as auto-save would in a moment. There's nowhere to save one that was never named,
-    /// so the device has to ask its user first.
+    /// Before another show replaces this one: a saved show is simply saved, as auto-save would in a moment. There's
+    /// nowhere to save one that was never named, so the device (or the window) has to ask its user first. Null when
+    /// it's fine to go on, otherwise why not.
     /// </summary>
-    async Task<string?> ReadyToLeaveAsync(bool discardUnsaved)
+    public async Task<string?> ReadyToLeaveAsync(bool discardUnsaved)
     {
         if (!IsDirty) return null;
         if (NeedsFirstSave) return discardUnsaved ? null : "This show hasn't been saved, and would be lost.";

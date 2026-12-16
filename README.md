@@ -47,7 +47,8 @@ The app opens straight into the show you used last. **Home** lists the shows kep
 or duplicate it), and starts a new one; on the show computer it also opens a show folder from anywhere, an older show
 file or a VenueMagic project, and lists shows used elsewhere on it. It's there with no show open (first start, or
 after File → Close Show), and File → Open… (Ctrl+O) brings it up over the open show, on any device. The **menu bar**
-has File (New, Open, Open Recent, Save, Close Show…), Edit, View, and Playback; below it are the transport and
+has File (New, Open, Save, Save As, Rename by name on every device; the show computer's folders, Open Recent and
+Close Show), Edit, View, and Playback; below it are the transport and
 Blackout. With a show open, the window has these tabs:
 
 | Tab | Screen | For |

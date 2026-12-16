@@ -14,19 +14,29 @@ namespace GhostShow.App.ViewModels;
 /// screens work the connection's copy of the show (<see cref="RemoteShow"/>), and this follows what arrives on it: the
 /// whole show (keeping the timelines that were open), the status (warnings, whether the show is saved, the show
 /// computer's load), who this is paired as, the triggers and the inputs. Its File menu and Home work by name in the
-/// show computer's library (its shows folder), as a device's do; the show computer's window adds its folders and
-/// dialogs. See docs/plan-remote.md, steps 7 and 8.
+/// show computer's library (its shows folder), the same on every device; the show computer's window adds its folders
+/// and dialogs. As it is, it's a device's (a browser page's); see docs/plan-remote.md, steps 7 and 8.
 /// </summary>
-public abstract partial class ConnectedShellViewModel : ShellViewModel
+public partial class ConnectedShellViewModel : ShellViewModel
 {
+    readonly DispatcherTimer _refresh;
     long _ticks;
     long _noticeNumber;
     bool _unsaved;
     List<Guid> _openTabs = [];
     Guid? _showing;
 
+    /// <summary>A device's: it always has the show computer's show open.</summary>
+    internal ConnectedShellViewModel(RemoteShow connection) : this(connection, connection.Services)
+    {
+        BottomWorkspace = new BottomWorkspaceViewModel(Playback, Inputs.Monitor, Lighting, null);
+        ShowEditor();
+    }
+
     private protected ConnectedShellViewModel(RemoteShow connection, ShellServices services) : base(connection.Session, services)
     {
+        // As often as the show computer's own screens refresh; the show's state itself arrives with each status.
+        _refresh = new DispatcherTimer(TimeSpan.FromMilliseconds(33), DispatcherPriority.Background, (_, _) => Tick());
         Connection = connection;
         Inputs = new InputsViewModel(Session, connection.Inputs, Buttons);
         Audio = new AudioViewModel(Session, connection.Audio, AudioDevices);
@@ -45,6 +55,26 @@ public abstract partial class ConnectedShellViewModel : ShellViewModel
 
     /// <summary>The connection the screens work the show over, and the copy of the show it keeps.</summary>
     internal RemoteShow Connection { get; }
+
+    /// <summary>The screens refresh 30 times a second from now on, while they're shown.</summary>
+    public void StartRefreshing() => _refresh.Start();
+
+    public void StopRefreshing() => _refresh.Stop();
+
+    // ---- a device's answers to what only the host knows (the show computer's window has its own) ----
+
+    public override bool IsShowComputer => false;
+    protected override string ShowName => Session.Project.Name;
+
+    /// <summary>Edits reach the server as edits, and it marks the show unsaved itself (the status says so).</summary>
+    protected override void MarkDirty() { }
+
+    /// <summary>Sounds are chosen on the show computer for now (uploading one is planned: docs/plan-remote.md, step 8).</summary>
+    protected override Task<string?> PickAudioFileAsync()
+    {
+        ShowNotice("Sounds are added on the show computer for now.");
+        return Task.FromResult<string?>(null);
+    }
 
     public InputsViewModel Inputs { get; }
     public AudioViewModel Audio { get; }
@@ -110,7 +140,7 @@ public abstract partial class ConnectedShellViewModel : ShellViewModel
         bool unsaved = status["unsaved"]?.GetValue<bool>() == true;
         bool needsFirstSave = status["needsFirstSave"]?.GetValue<bool>() == true;
         Status.SaveState = !unsaved ? "Saved" : needsFirstSave ? "Not saved: File → Save gives it a name" : "Saving…";
-        NeedsFirstSave = needsFirstSave;
+        _needsFirstSave = needsFirstSave;
         OnSaveState(unsaved);
         if (unsaved == _unsaved) return;
         _unsaved = unsaved;
@@ -127,8 +157,9 @@ public abstract partial class ConnectedShellViewModel : ShellViewModel
         OnPropertyChanged(nameof(Title));   // the show may have been renamed
     }
 
-    /// <summary>The show has never been saved, so it has no name or place yet (from the status).</summary>
-    protected bool NeedsFirstSave { get; private set; }
+    /// <summary>The show has never been saved, so it has no name or place yet (from the status; the window knows sooner).</summary>
+    protected virtual bool NeedsFirstSave => _needsFirstSave;
+    bool _needsFirstSave;
 
     /// <summary>Who this is paired as (in the hello, and again when its role is changed on the show computer).</summary>
     void ShowDevice(JsonNode? device)
@@ -175,15 +206,41 @@ public abstract partial class ConnectedShellViewModel : ShellViewModel
     protected override async Task NewShowAsync()
     {
         if (await ReadyToLeaveAsync("starting a new show") is not { } discard) return;
-        if (await RequestAsync("newShow", ("discardUnsaved", discard)) is { } error) ReportError(error);
-        else OnShowReplaced();
+        if (await RequestAsync("newShow", ("discardUnsaved", discard)) is { } error)
+        {
+            ReportError(error);
+            return;
+        }
+        OnShowReplaced();
+        ShowNotice("New show. File → Save gives it a name.");
     }
 
     /// <summary>Saves now; a show that has never been saved is given a name first, and saves itself from then on.</summary>
-    protected override async Task SaveShowAsync()
+    protected override Task SaveShowAsync() => SaveNowAsync();
+
+    /// <summary>Saves now (naming a show that was never saved): whether it was.</summary>
+    protected async Task<bool> SaveNowAsync()
     {
-        if (NeedsFirstSave) await SaveFirstAsync();
-        else if (await RequestAsync("save") is { } error) ReportError(error);
+        if (NeedsFirstSave) return await SaveFirstAsync();
+        if (await RequestAsync("save") is not { } error) return true;
+        ReportError(error);
+        return false;
+    }
+
+    /// <summary>
+    /// File → Save As…: under another name in the library. A show never saved is simply named; a saved one is copied
+    /// under the name and the copy opened, so work goes on in the copy.
+    /// </summary>
+    protected override async Task SaveAs()
+    {
+        if (NeedsFirstSave)
+        {
+            await SaveFirstAsync();
+            return;
+        }
+        string suggested = TimelineNames.Unique(ShowName, ShowLibrary.Shows.Select(s => s.Name).Append(ShowName));
+        await AskForNameAsync("Save show as", "Save", suggested, name => RequestAsync("saveShowAs", ("name", name)),
+                              "A copy is made under this name in Documents/GhostShow on the show computer, and opened.");
     }
 
     /// <summary>Names a show that has never been saved, which saves it in the library: whether it was.</summary>

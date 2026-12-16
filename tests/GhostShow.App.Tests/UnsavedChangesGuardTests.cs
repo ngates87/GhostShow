@@ -4,14 +4,7 @@ public class UnsavedChangesGuardTests
 {
     sealed class Answer(SaveChoice choice) : ISaveChangesPrompt
     {
-        public int Asked;
         public CloseWarning? Warned;
-
-        public Task<SaveChoice> AskAsync(string showName, string action)
-        {
-            Asked++;
-            return Task.FromResult(choice);
-        }
 
         public Task<SaveChoice> AskCloseAsync(CloseWarning warning)
         {
@@ -26,49 +19,32 @@ public class UnsavedChangesGuardTests
     bool _saveSucceeds = true;
     int _saves;
 
-    UnsavedChangesGuard Guard(ISaveChangesPrompt prompt) => new(() => _dirty, () => "haunt.json", () =>
+    UnsavedChangesGuard Guard(ISaveChangesPrompt prompt) => new(() => _dirty, () =>
     {
         _saves++;
         if (_saveSucceeds) _dirty = false;
-        return Task.CompletedTask;
+        return Task.FromResult(_saveSucceeds);
     }, prompt);
 
     [Fact]
-    public async Task Nothing_unsaved_proceeds_without_asking()
+    public async Task Dont_save_quits_without_saving()
     {
-        _dirty = false;
-        var prompt = new Answer(SaveChoice.Cancel);
-
-        Assert.True(await Guard(prompt).ConfirmAsync("closing"));
-        Assert.Equal(0, prompt.Asked);
-    }
-
-    [Fact]
-    public async Task Save_saves_then_proceeds()
-    {
-        Assert.True(await Guard(new Answer(SaveChoice.Save)).ConfirmAsync("closing"));
-        Assert.Equal(1, _saves);
-    }
-
-    [Fact]
-    public async Task Save_that_did_not_happen_does_not_proceed()
-    {
-        _saveSucceeds = false;   // e.g. the user cancelled the Save As dialog, or the disk was full
-
-        Assert.False(await Guard(new Answer(SaveChoice.Save)).ConfirmAsync("closing"));
-    }
-
-    [Fact]
-    public async Task Dont_save_proceeds_without_saving()
-    {
-        Assert.True(await Guard(new Answer(SaveChoice.DontSave)).ConfirmAsync("closing"));
+        Assert.True(await Guard(new Answer(SaveChoice.DontSave)).ConfirmCloseAsync(Warning(unsaved: true)));
         Assert.Equal(0, _saves);
     }
 
     [Fact]
-    public async Task Cancel_stops_the_action()
+    public async Task Cancel_keeps_it_running()
     {
-        Assert.False(await Guard(new Answer(SaveChoice.Cancel)).ConfirmAsync("closing"));
+        Assert.False(await Guard(new Answer(SaveChoice.Cancel)).ConfirmCloseAsync(Warning(unsaved: true)));
+        Assert.Equal(0, _saves);
+    }
+
+    [Fact]
+    public async Task Save_and_quit_with_nothing_unsaved_doesn_t_save_again()
+    {
+        _dirty = false;
+        Assert.True(await Guard(new Answer(SaveChoice.Save)).ConfirmCloseAsync(Warning(unsaved: false)));
         Assert.Equal(0, _saves);
     }
 
@@ -91,7 +67,7 @@ public class UnsavedChangesGuardTests
         Assert.Equal(1, _saves);
 
         _dirty = true;
-        _saveSucceeds = false;
+        _saveSucceeds = false;   // e.g. naming it was cancelled, or the disk was full
         Assert.False(await Guard(new Answer(SaveChoice.Save)).ConfirmCloseAsync(Warning(unsaved: true)));
     }
 

@@ -473,12 +473,20 @@ Small steps; each one leaves the app working.
       section or opening a show leaves it. The questions are laid over the page on every device
       (`QuestionViewModel`, `QuestionView`; keys are the question's while it's there), and with them a device's File
       menu moved into the shared `ConnectedShellViewModel` (New, Save, Rename by name), so the browser's `FileMenu`
-      went already. The show computer keeps its own New, Save and Save As, and its save-changes dialog, until part 2.
+      went already. The show computer kept its own New, Save and Save As, and its save-changes dialog, until part 2.
       Tests: `ShowLibraryTests`.
    2. **One File menu.** New, Open…, Save, Save As… and Rename… do the same on every device, by name in the library;
       the show computer keeps Save to Folder…, its other dialogs, Close Show and Exit. The questions they ask (a name,
       whether to lose unsaved changes) are laid over the page on every device rather than in windows, so
       `BrowserShellViewModel` goes (the browser's `FileMenu` went in part 1).
+
+      **Done (2026-12-16).** The window's New, Save, Save As… and Rename… are the shared ones over its connection; its
+      old Save As (a folder picker) is Save to Folder…. Save As… by name copies a saved show into the library and opens
+      the copy (`ShowFiles.SaveAsByNameAsync`). Leaving a show asks over the page only about one never saved ("Lose this
+      show?": Don't save, or Save it first…, which names it and goes on); a saved one is saved first without asking,
+      for the window's own folder, recent and import too (`LocalThisComputer.LeaveAsync`). The save-changes dialog
+      went; the quit warning stays a window, since quitting is the show computer's own. `ConnectedShellViewModel` is
+      a device's model as it is, so the browser page builds one. Tests: `FileMenuTests`.
    3. **Files in and out.** From a device: a sound, a VenueMagic project or a fixture file comes in by upload (the
       browser's file picker, then an HTTP upload with the device's token), and a show goes out as a zip download.
 9. **Browser polish:**

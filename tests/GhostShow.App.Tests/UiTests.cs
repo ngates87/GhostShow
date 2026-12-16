@@ -86,7 +86,7 @@ public class UiTests
     });
 
     [Fact]
-    public Task A_show_made_on_a_device_can_be_named_renamed_and_opened_again() => Ui.Run(() =>
+    public Task A_show_made_on_a_device_can_be_named_renamed_copied_and_opened_again() => Ui.Run(() =>
     {
         using var rig = new WindowRig();
         var files = rig.Server.Files;   // what a device's File menu asks the server for
@@ -97,11 +97,17 @@ public class UiTests
         Assert.Null(Finish(files.SaveAsByNameAsync("Scares")));
         Assert.Equal("Scares", rig.Session.Project.Name);
         Assert.Equal(["Scares"], files.SavedShows().Select(s => s.Name));
-        Assert.NotNull(Finish(files.SaveAsByNameAsync("Again")));   // it has a name now: Rename is for that
 
         Assert.Null(Finish(files.RenameAsync("Big scares")));
         Assert.Equal(["Big scares"], files.SavedShows().Select(s => s.Name));
         Assert.Equal("Big scares", Path.GetFileName(rig.Session.ShowFolder));
+
+        // Save As on a saved show: a copy under the name, which is then the one open.
+        Assert.Null(Finish(files.SaveAsByNameAsync("Again")));
+        Assert.Equal(["Again", "Big scares"], files.SavedShows().Select(s => s.Name).Order());
+        Assert.Equal("Again", Path.GetFileName(rig.Session.ShowFolder));
+        Assert.Equal("Again", rig.Session.Project.Name);
+        Assert.Null(Finish(files.OpenByNameAsync("Big scares", discardUnsaved: false)));
 
         Assert.Null(Finish(files.NewForDeviceAsync(discardUnsaved: false)));
         Assert.Null(rig.Session.ShowFolder);
@@ -1038,6 +1044,7 @@ public class UiTests
     public Task Ctrl_Z_on_the_fixtures_screen_undoes_a_fixture_edit() => Ui.Run(() =>
     {
         using var rig = new WindowRig();
+        rig.LoadLibrary();
         rig.ViewModel.CurrentPage = Page.Fixtures;
         WindowRig.Pump(100);
         var fixtures = rig.ViewModel.Fixtures;

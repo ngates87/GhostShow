@@ -171,7 +171,8 @@ Audio shows the show computer's devices and the files used by the show; its sett
   - **Undo, redo, save:** `undo` and `redo` act for the timeline the device watches, or with `show: true`, on the show's
     own edits only (a setup screen, where a timeline's edits can't be seen); `save` saves on the show computer.
   - **File menu and Home:** `listShows`; `newShow` and `openShow` (`name`), with `discardUnsaved: true` once the person
-    agreed to lose a show that was never saved; `saveShowAs` (`name`, a show's first save); `renameShow` (`name`);
+    agreed to lose a show that was never saved; `saveShowAs` (`name`: a show's first save, or a saved show copied under that name and the copy opened);
+    `renameShow` (`name`);
     `duplicateShow` (`name`, and `copy`, the copy's name: the open show is saved first, and the copy isn't opened).
   - **Fixture library:** `saveProfile` (`profile`, as JSON) and `deleteProfile` (`profile`, its ID) change custom fixture
     types on the show computer; `downloadLibrary` starts downloading the online library. It isn't waited for, since a

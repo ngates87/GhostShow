@@ -20,12 +20,10 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
     static readonly FilePickerFileType OldShowFiles = new("GhostShow single-file show (older versions)") { Patterns = ["*.json"] };
     static readonly FilePickerFileType AudioFiles = new("Audio (WAV, MP3)") { Patterns = ["*.wav", "*.mp3", "*.WAV", "*.MP3"] };
     static readonly FilePickerFileType VenueMagicProjects = new("VenueMagic project") { Patterns = ["*.vmp", "*.vmp.bak"] };
-    static readonly TimeSpan TickInterval = TimeSpan.FromMilliseconds(33);
 
     readonly IThisComputer _thisComputer;
     readonly IStorageProvider _storage;
     readonly ILogger _logger;
-    readonly DispatcherTimer _tick;
     readonly UnsavedChangesGuard _unsavedChanges;
     CancellationTokenSource? _connected;
     long _ticks;
@@ -69,8 +67,7 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
             Timeline.Tree.Reveal(timeline);
         };
 
-        _unsavedChanges = new UnsavedChangesGuard(() => thisComputer.Files.IsDirty, () => ShowName, SaveShowAsync, savePrompt);
-        _tick = new DispatcherTimer(TickInterval, DispatcherPriority.Background, (_, _) => Tick());
+        _unsavedChanges = new UnsavedChangesGuard(() => thisComputer.Files.IsDirty, SaveNowAsync, savePrompt);
         FollowPanelWidths();
     }
 
@@ -90,13 +87,13 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
         RefreshRecentShows();
         _connected = new CancellationTokenSource();
         _ = Connection.RunAsync(_connected.Token);
-        _tick.Start();
+        StartRefreshing();
     }
 
     /// <summary>The window is going: its connection closes.</summary>
     public void Disconnect()
     {
-        _tick.Stop();
+        StopRefreshing();
         _connected?.Cancel();
     }
 
@@ -147,6 +144,9 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
 
     protected override string ShowName => _thisComputer.Files.Name;
 
+    /// <summary>This computer knows at once, before the next status says so.</summary>
+    protected override bool NeedsFirstSave => _thisComputer.Files.NeedsFirstSave;
+
     /// <summary>Where the open show is saved, in words.</summary>
     public string ShowFile => _thisComputer.Files.File;
 
@@ -179,7 +179,7 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
             ReportError($"{row.Path} isn't there any more. Use × to remove it from the list.");
             return;
         }
-        if (!await _unsavedChanges.ConfirmAsync("opening another show")) return;
+        if (await ReadyToLeaveAsync("opening another show") is null) return;
         await OpenPathAsync(row.Path);
     }
 
@@ -205,9 +205,6 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
                              OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>The usual question here: save (picking a folder for a new show), don't save, or cancel.</summary>
-    protected override async Task<bool?> ReadyToLeaveAsync(string doing) => await _unsavedChanges.ConfirmAsync(doing) ? true : null;
-
     protected override void OnShowReplaced()
     {
         Guide.Reset();
@@ -224,25 +221,16 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
         Tick();
     }
 
-    protected override async Task NewShowAsync()
-    {
-        if (!await _unsavedChanges.ConfirmAsync("starting a new show")) return;
-        await _thisComputer.NewAsync();
-        Guide.Reset();
-        ShowEditor();
-        StatusMessage = "New show. Save (Ctrl+S) picks its folder.";
-    }
-
     /// <summary>What the last import couldn't convert (also in the log).</summary>
     public IReadOnlyList<string> ImportNotes { get; private set; } = [];
 
     /// <summary>
     /// File → Import VenueMagic project: a new show from a VenueMagic project's patch (its fixture types become custom
-    /// types), with an empty timeline for each of its timelines. Unsaved until Save picks a folder.
+    /// types), with an empty timeline for each of its timelines. Unsaved until Save gives it a name.
     /// </summary>
     protected override async Task ImportVenueMagic()
     {
-        if (!await _unsavedChanges.ConfirmAsync("importing a VenueMagic project")) return;
+        if (await ReadyToLeaveAsync("importing a VenueMagic project") is null) return;
         var files = await _storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Choose a VenueMagic project (.vmp)", FileTypeFilter = [VenueMagicProjects] });
         if (files is not [var file] || file.TryGetLocalPath() is not { } path) return;
         await ImportVenueMagicAsync(path);
@@ -262,10 +250,10 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
         ImportNotes = import.Notes;
     }
 
-    /// <summary>Closes the show (offering to save) and returns to Home.</summary>
+    /// <summary>Closes the show (saved first, or asked about if it never was) and returns to Home.</summary>
     protected override async Task CloseShow()
     {
-        if (!IsShowOpen || !await _unsavedChanges.ConfirmAsync("closing the show")) return;
+        if (!IsShowOpen || await ReadyToLeaveAsync("closing the show") is null) return;
         await _thisComputer.NewAsync();   // an empty show underneath, so the engine and outputs carry on (dark)
         IsShowOpen = false;
         StatusMessage = "";
@@ -274,7 +262,7 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
     /// <summary>Home's Open a show folder…, and File → Open Show Folder…: a show folder (one with a show.json) anywhere.</summary>
     protected override async Task OpenFolder()
     {
-        if (!await _unsavedChanges.ConfirmAsync("opening another show")) return;
+        if (await ReadyToLeaveAsync("opening another show") is null) return;
         var folders = await _storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Open show folder" });
         if (folders is not [var folder] || folder.TryGetLocalPath() is not { } path) return;
         if (!ShowFolderStore.IsShowFolder(path))
@@ -289,7 +277,7 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
     /// <summary>Opens a show saved by an older version as a single .json file. It's saved as a folder from then on.</summary>
     protected override async Task OpenOldShow()
     {
-        if (!await _unsavedChanges.ConfirmAsync("opening another show")) return;
+        if (await ReadyToLeaveAsync("opening another show") is null) return;
         var files = await _storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Open older single-file show", FileTypeFilter = [OldShowFiles] });
         if (files is [var file] && file.TryGetLocalPath() is { } path) await OpenPathAsync(path);
     }
@@ -306,18 +294,12 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
     /// </summary>
     protected override Task CollectAudio() => _thisComputer.CollectAudioAsync();
 
-    protected override async Task SaveShowAsync()
-    {
-        if (_thisComputer.Files.NeedsFirstSave) await SaveAs();
-        else await _thisComputer.SaveAsync();
-    }
-
     /// <summary>
-    /// Saves the show as a folder. Pick where: an empty folder (e.g. one just made in the picker) is used as it is;
-    /// anywhere else, a new folder named after the show is made inside it, so a show is never mixed into another
-    /// folder's files.
+    /// File → Save to Folder…: saves the show as a folder anywhere on this computer, rather than by name in the library.
+    /// Pick where: an empty folder (e.g. one just made in the picker) is used as it is; anywhere else, a new folder
+    /// named after the show is made inside it, so a show is never mixed into another folder's files.
     /// </summary>
-    protected override async Task SaveAs()
+    protected override async Task SaveToFolder()
     {
         var picked = await _storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
@@ -326,9 +308,6 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
         if (picked is not [var location] || location.TryGetLocalPath() is not { } path) return;
         await _thisComputer.SaveAsAsync(path);
     }
-
-    /// <summary>Changes reach the server as edits, and it marks the show unsaved itself.</summary>
-    protected override void MarkDirty() { }
 
     protected override async Task<string?> PickAudioFileAsync()
     {

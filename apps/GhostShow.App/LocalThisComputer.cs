@@ -132,11 +132,23 @@ sealed class LocalThisComputer : IThisComputer, IDisposable
 
     public Task NewAsync() => OnShow(() => Replacing(async () =>
     {
+        if (!await LeaveAsync()) return false;
         await _server.Files.NewAsync();
         return true;
     }));
 
-    public Task<bool> OpenAsync(string path) => OnShow(() => Replacing(() => _server.Files.OpenAsync(path)));
+    public Task<bool> OpenAsync(string path) => OnShow(() => Replacing(async () => await LeaveAsync() && await _server.Files.OpenAsync(path)));
+
+    /// <summary>
+    /// Before another show replaces the open one: it's saved first if it has a name, as for a device. (Whether to lose
+    /// one that was never saved has been asked already, over the window's page.) False if it couldn't be saved.
+    /// </summary>
+    async Task<bool> LeaveAsync()
+    {
+        if (await _server.Files.ReadyToLeaveAsync(discardUnsaved: true) is not { } problem) return true;
+        Ui(() => Problem?.Invoke(problem));
+        return false;
+    }
 
     public Task SaveAsync() => OnShow(() => _server.Files.SaveAsync());
 
@@ -158,6 +170,7 @@ sealed class LocalThisComputer : IThisComputer, IDisposable
         {
             return new VenueMagicImport($"Couldn't import {Path.GetFileName(path)}: {ex.Message}", "", []);
         }
+        if (await _server.Files.ReadyToLeaveAsync(discardUnsaved: true) is { } leaving) return new VenueMagicImport(leaving, "", []);
         foreach (var profile in result.Profiles)
             if (await _server.Library.SaveCustomAsync(profile) is { } error) Ui(() => Problem?.Invoke(error));
         await Replacing(async () =>
@@ -169,7 +182,7 @@ sealed class LocalThisComputer : IThisComputer, IDisposable
         string summary = $"Imported {Path.GetFileName(path)}: {result.Project.Fixtures.Count} fixtures, {result.Profiles.Count} fixture types, "
                          + $"{result.Project.Timelines.Count} timelines"
                          + (result.Notes.Count > 0 ? $"; {result.Notes.Count} notes on what wasn't converted (Diagnostics → recent events)" : "")
-                         + ". Save (Ctrl+S) picks its folder.";
+                         + ". Save (Ctrl+S) gives it a name.";
         return new VenueMagicImport(null, summary, result.Notes);
     });
 

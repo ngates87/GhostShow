@@ -97,7 +97,7 @@ public abstract partial class ShellViewModel : ObservableObject
     [ObservableProperty]
     public partial bool IsEditor { get; protected set; } = true;
 
-    // ---- the File menu: the host does the work (folders and pickers on the show computer, names in the shows folder from a device) ----
+    // ---- the File menu: by name in the show computer's library on every device (ConnectedShellViewModel); its own folders and pickers only there ----
 
     [RelayCommand]
     Task New() => NewShowAsync();
@@ -112,8 +112,14 @@ public abstract partial class ShellViewModel : ObservableObject
     protected abstract Task OpenShowAsync();
     protected abstract Task SaveShowAsync();
 
-    // The show computer's own (shown only there; see IsShowComputer).
+    /// <summary>Under another name (see the host's).</summary>
     [RelayCommand] protected virtual Task SaveAs() => Task.CompletedTask;
+
+    /// <summary>Gives the show another name (its folder is renamed).</summary>
+    [RelayCommand] protected virtual Task Rename() => Task.CompletedTask;
+
+    // The show computer's own (shown only there; see IsShowComputer).
+    [RelayCommand] protected virtual Task SaveToFolder() => Task.CompletedTask;
     [RelayCommand] protected virtual Task ImportVenueMagic() => Task.CompletedTask;
     [RelayCommand] protected virtual Task OpenFolder() => Task.CompletedTask;
     [RelayCommand] protected virtual Task OpenRecent(RecentShowRow? row) => Task.CompletedTask;
@@ -121,9 +127,6 @@ public abstract partial class ShellViewModel : ObservableObject
     [RelayCommand] protected virtual Task OpenOldShow() => Task.CompletedTask;
     [RelayCommand] protected virtual Task CollectAudio() => Task.CompletedTask;
     [RelayCommand] protected virtual Task CloseShow() => Task.CompletedTask;
-
-    /// <summary>A device's: gives the show another name (on the show computer, its folder is renamed).</summary>
-    [RelayCommand] protected virtual Task Rename() => Task.CompletedTask;
 
     /// <summary>Shows opened or saved on the show computer, most recent first (empty on a device).</summary>
     public ObservableCollection<RecentShowRow> RecentShows { get; } = new();

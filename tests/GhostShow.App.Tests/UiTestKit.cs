@@ -134,6 +134,16 @@ sealed class WindowRig : IDisposable
         Pump(30);   // what arrived before the answer is waiting to be applied
     }
 
+    /// <summary>
+    /// The whole fixture library, as the first Lighting screen shown fetches it, fetched now: arriving later, it would
+    /// rebuild the fixture rows (new objects, the same fixtures) in the middle of a test.
+    /// </summary>
+    public void LoadLibrary()
+    {
+        Wait(ViewModel.Connection.Library.LoadAsync());
+        Pump(50);
+    }
+
     /// <summary>Lets the UI thread work until this is done (5 s at most), and returns what it gave.</summary>
     public static T Wait<T>(Task<T> task)
     {

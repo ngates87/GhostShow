@@ -21,7 +21,7 @@ sealed class ShellView : Border
 
     readonly TextBlock _message = new() { Foreground = Brushes.Gray, FontSize = 18, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(24) };
     readonly RemoteShow _show = new(BrowserPage.Endpoint(), BuiltInProfiles);
-    readonly BrowserShellViewModel _shell;
+    readonly ConnectedShellViewModel _shell;
     bool _shown;
 
     public ShellView()
@@ -29,7 +29,8 @@ sealed class ShellView : Border
         Background = Brushes.Black;
         Child = _message;
         _message.Text = "Connecting to the show computer…";
-        _shell = new BrowserShellViewModel(_show);
+        _shell = new ConnectedShellViewModel(_show);
+        _shell.StartRefreshing();
         _shell.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ShellViewModel.Title)) ShowTitle();
