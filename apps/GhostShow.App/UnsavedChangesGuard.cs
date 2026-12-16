@@ -31,9 +31,9 @@ public sealed class UnsavedChangesGuard(Func<bool> isDirty, Func<string> showNam
     }
 
     /// <summary>
-    /// Before the app closes: always asks (closing stops the show), saying what's still live and offering to save.
+    /// Before GhostShow quits: always asks (quitting stops the show), saying what's still live and offering to save.
     /// </summary>
-    /// <returns>True if it's fine to close.</returns>
+    /// <returns>True if it's fine to quit.</returns>
     public async Task<bool> ConfirmCloseAsync(CloseWarning warning) => await Settle(await prompt.AskCloseAsync(warning));
 
     async Task<bool> Settle(SaveChoice choice)

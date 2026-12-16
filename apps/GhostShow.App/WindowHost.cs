@@ -8,12 +8,12 @@ using Microsoft.Extensions.Logging;
 namespace GhostShow.App;
 
 /// <summary>
-/// The show computer's server and its window, together in this program (docs/plan-remote.md, step 7): the server as
-/// hosted (<see cref="ShowHost"/>, on a thread of its own in the app), and the window's model
-/// (<see cref="MainViewModel"/>) on the window's own connection to it and on <see cref="IThisComputer"/>. Starts them,
-/// says what closing would stop, and stops them. The app and the UI tests both build one.
+/// A window on the show computer's server, in the same program (docs/plan-remote.md, step 7): the window's model
+/// (<see cref="MainViewModel"/>) on the window's own connection to the server and on <see cref="IThisComputer"/>.
+/// Connects it, says what quitting would stop, and lets the server go on without it when the window closes. The
+/// server itself (<see cref="ShowHost"/>) outlives its windows: the app starts and stops it, and so do the UI tests.
 /// </summary>
-public sealed class WindowHost
+public sealed class WindowHost : IDisposable
 {
     public WindowHost(ShowHost show, IStorageProvider storage, ISaveChangesPrompt savePrompt, ILogger logger)
     {
@@ -34,25 +34,24 @@ public sealed class WindowHost
     public MainViewModel ViewModel { get; }
 
     /// <summary>
-    /// Starts the server (output, reopening the show used last, its own refresh), then connects the window, which shows
-    /// the show once it has arrived. <paramref name="settingsError"/>: why this computer's settings didn't load.
+    /// Connects the window to the server (started, or starting: it shows the show once it has arrived), saying
+    /// <paramref name="problem"/> first if there is one (this computer's settings didn't load, the last window broke).
     /// </summary>
-    public async Task StartAsync(string? settingsError)
+    public void Connect(string? problem = null)
     {
-        if (settingsError is not null) ViewModel.ShowProblem(settingsError);
-        await Show.StartAsync();
+        if (problem is not null) ViewModel.ShowProblem(problem);
         ViewModel.Connect();
     }
 
-    /// <summary>What closing now would stop: fixtures not blacked out, timelines running, devices connected.</summary>
+    /// <summary>What quitting now would stop: fixtures not blacked out, timelines running, devices connected.</summary>
     public Task<CloseWarning> DescribeClosingAsync() => Show.InvokeAsync(() =>
         CloseWarning.Of(Server.Services.Session.Engine, Server.Playback.Running, Server.Remote.Server.Connected.Count,
                         Server.Files.ShowName, Server.Files.IsDirty));
 
-    /// <summary>Stops: the window's connection, then the server (devices are told it's going; outputs send their blackout last).</summary>
-    public async Task ShutdownAsync()
+    /// <summary>The window has closed: its connection closes, and the server goes on without it.</summary>
+    public void Dispose()
     {
         ViewModel.Disconnect();
-        await Show.ShutdownAsync();
+        ThisComputer.Dispose();
     }
 }

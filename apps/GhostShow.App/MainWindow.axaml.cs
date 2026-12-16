@@ -8,8 +8,8 @@ namespace GhostShow.App;
 
 public partial class MainWindow : Window
 {
-    bool _outputStopped;
-    bool _closing;   // the save prompt is open or shutdown is under way
+    bool _showStopped;
+    bool _quitting;   // the close warning is open, or the show is stopping
 
     /// <summary>The window: what's inside is the main view (Views/MainView), shared with the browser page.</summary>
     public MainWindow()
@@ -21,13 +21,13 @@ public partial class MainWindow : Window
         DataContextChanged += (_, _) =>
         {
             if (DataContext is not MainViewModel viewModel) return;
-            viewModel.ExitRequested += Close;
+            viewModel.ExitRequested += () => _ = QuitAsync();
             viewModel.RemoteAccessRequested += () => ShowRemoteAccess(viewModel);
             viewModel.AboutRequested += async () => await new AboutDialog().ShowDialog(this);
         };
     }
 
-    /// <summary>The server and this window's model on it, once started (closing stops them).</summary>
+    /// <summary>This window's model on the server, once the server has started (Quit stops the server).</summary>
     public WindowHost? Host
     {
         get;
@@ -71,26 +71,45 @@ public partial class MainWindow : Window
         Activate();
     }
 
+    /// <summary>The show has stopped (Quit): the program can end.</summary>
+    public event Action? ShowStopped;
+
     /// <summary>
-    /// Closing first warns what's still live and offers to save unsaved changes (Cancel keeps the window open; see
-    /// <see cref="Dialogs.CloseDialog"/>), then is held until every output
-    /// has sent its blackout and released its device, so fixtures don't keep the last look (or a fog machine keep
-    /// fogging) after the app is gone.
+    /// Quit (File → Exit, Ctrl+Q, the tray icon's Quit): first warns what's still live and offers to save unsaved
+    /// changes (Cancel keeps everything running; see <see cref="Dialogs.CloseDialog"/>), then stops the show, held until
+    /// every output has sent its blackout and released its device, so fixtures don't keep the last look (or a fog
+    /// machine keep fogging) after GhostShow is gone; then this window closes. False if it was cancelled.
     /// </summary>
-    async void OnClosing(object? sender, WindowClosingEventArgs e)
+    public async Task<bool> QuitAsync()
     {
-        if (_outputStopped || Host is not { } host) return;
-        e.Cancel = true;   // decided asynchronously below; Close() is called again once it's safe
-        if (_closing) return;   // already asking, or already shutting down
-        _closing = true;
+        if (_quitting || Host is not { } host) return false;   // already asking, or already stopping
+        _quitting = true;
         if (!await host.ViewModel.ConfirmCloseAsync(await host.DescribeClosingAsync()))
         {
-            _closing = false;
-            return;
+            _quitting = false;
+            return false;
         }
         IsEnabled = false;
-        await host.ShutdownAsync();
-        _outputStopped = true;
+        host.Dispose();
+        await host.Show.ShutdownAsync();
+        _showStopped = true;
         Close();
+        ShowStopped?.Invoke();
+        return true;
+    }
+
+    /// <summary>
+    /// Closing the window closes only the window: the show goes on (the tray icon brings a window back, or quits). While
+    /// Quit is under way it waits for that.
+    /// </summary>
+    void OnClosing(object? sender, WindowClosingEventArgs e)
+    {
+        if (_showStopped) return;
+        if (_quitting)
+        {
+            e.Cancel = true;
+            return;
+        }
+        Host?.Dispose();
     }
 }

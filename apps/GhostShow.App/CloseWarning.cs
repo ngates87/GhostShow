@@ -5,7 +5,7 @@ using GhostShow.Core.Playback;
 namespace GhostShow.App;
 
 /// <summary>
-/// What closing the app would stop, for the warning before it closes: fixtures that aren't blacked out (closing
+/// What quitting GhostShow would stop, for the warning before it does: fixtures that aren't blacked out (quitting
 /// blacks them out), timelines playing or paused, devices connected, and changes not saved yet.
 /// </summary>
 /// <param name="LitFixtures">The fixtures with any channel above 0, in patch order.</param>
@@ -13,7 +13,7 @@ namespace GhostShow.App;
 public sealed record CloseWarning(string ShowName, bool HasUnsavedChanges, IReadOnlyList<string> LitFixtures, int OtherLitChannels,
                                   IReadOnlyList<string> Playing, IReadOnlyList<string> Paused, int Devices)
 {
-    /// <summary>Not blacked out, something running, or a device connected: closing now would be noticed.</summary>
+    /// <summary>Not blacked out, something running, or a device connected: quitting now would be noticed.</summary>
     public bool IsLive => LitFixtures.Count > 0 || OtherLitChannels > 0 || Playing.Count > 0 || Paused.Count > 0 || Devices > 0;
 
     /// <summary>What's still live, a line each (none when it isn't).</summary>
@@ -33,7 +33,7 @@ public sealed record CloseWarning(string ShowName, bool HasUnsavedChanges, IRead
         }
     }
 
-    /// <summary>What closing does about it.</summary>
+    /// <summary>What quitting does about it.</summary>
     public string Consequence
     {
         get
@@ -43,7 +43,7 @@ public sealed record CloseWarning(string ShowName, bool HasUnsavedChanges, IRead
             if (Playing.Count > 0 || Paused.Count > 0) does.Add("stops every timeline and its sound");
             if (LitFixtures.Count > 0 || OtherLitChannels > 0) does.Add("blacks out every fixture");
             if (Devices > 0) does.Add(Devices == 1 ? "disconnects the device" : "disconnects the devices");
-            return $"Closing {Join(does)}.";
+            return $"Quitting {Join(does)}.";
         }
     }
 

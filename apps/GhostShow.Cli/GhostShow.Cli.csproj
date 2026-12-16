@@ -13,5 +13,6 @@
     <ProjectReference Include="..\..\libs\GhostShow.Audio\GhostShow.Audio.csproj" />
     <ProjectReference Include="..\..\libs\GhostShow.Core\GhostShow.Core.csproj" />
     <ProjectReference Include="..\..\libs\GhostShow.Dmx\GhostShow.Dmx.csproj" />
+    <ProjectReference Include="..\..\libs\GhostShow.Server\GhostShow.Server.csproj" />
   </ItemGroup>
 </Project>

@@ -65,8 +65,13 @@ A show is a **folder**: `show.json` plus one file per timeline in `timelines/`, 
 Zip the folder to move a show to another computer.
 
 **Play/Pause, Stop** and **Blackout** (Ctrl+B) are always on the toolbar. Stop releases the lights back to their
-manual levels; Blackout also stops playback. Closing the app stops the show and blacks out every output before it
-exits.
+manual levels; Blackout also stops playback.
+
+The show runs whether or not the window is open. **Closing the window** closes only the window: the show, its outputs
+and Remote Access carry on, with GhostShow's icon in the system tray. Click it (or start GhostShow again) to open the
+window. **Quit** (File → Exit, Ctrl+Q, or Quit GhostShow… on the tray icon) says what's still live, offers to save,
+then stops the show and blacks out every output before it exits. `ghostshow-app --background` starts with only the
+tray icon. `ghostshow serve` runs the show with no window at all (on a computer with no screen, say).
 
 ## Hardware
 

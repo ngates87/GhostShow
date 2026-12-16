@@ -6,9 +6,9 @@ using Avalonia.Media;
 namespace GhostShow.App.Dialogs;
 
 /// <summary>
-/// Before the app closes: what's still live (closing stops it), and, with unsaved changes, Save and close / Close
+/// Before GhostShow quits: what's still live (quitting stops it), and, with unsaved changes, Save and quit / Quit
 /// without saving / Cancel. While the show is live, Enter means Cancel, so a stray key press doesn't end it. Closing the
-/// dialog any other way counts as Cancel.
+/// dialog any other way counts as Cancel. (Closing the window doesn't ask: the show runs on without it.)
 /// </summary>
 public partial class CloseDialog : Window
 {
@@ -18,7 +18,7 @@ public partial class CloseDialog : Window
 
     public CloseDialog(CloseWarning warning) : this()
     {
-        Question.Text = warning.IsLive ? "The show is still live. Close GhostShow anyway?" : "Close GhostShow?";
+        Question.Text = warning.IsLive ? "The show is still live. Quit GhostShow anyway?" : "Quit GhostShow?";
         foreach (var line in warning.Lines)
             Live.Children.Add(new DockPanel
             {
@@ -32,7 +32,7 @@ public partial class CloseDialog : Window
         Consequence.Text = warning.Consequence;
         Unsaved.Text = $"Changes to '{warning.ShowName}' aren't saved.";
         Unsaved.IsVisible = SaveButton.IsVisible = warning.HasUnsavedChanges;
-        CloseButton.Content = warning.HasUnsavedChanges ? "Close without saving" : warning.IsLive ? "Close anyway" : "Close";
+        CloseButton.Content = warning.HasUnsavedChanges ? "Quit without saving" : warning.IsLive ? "Quit anyway" : "Quit";
 
         var safe = warning.IsLive ? CancelButton : warning.HasUnsavedChanges ? SaveButton : CloseButton;
         safe.IsDefault = true;

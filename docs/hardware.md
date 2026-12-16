@@ -79,7 +79,8 @@ adapters are listed as "In use: universe N". **Scan again** forgets earlier resu
    address (or patch it under **Fixtures** and use **Control**). The fixture should respond immediately and smoothly.
 3. Replug: unplug the adapter during output. DMX setup and the Show overview show the fault within a frame; plug it back
    (any socket) and output resumes within about 2 s.
-4. Shutdown: close the app with a fixture lit. It should go dark (blackout is sent before the window closes).
+4. Shutdown: quit the app (File → Exit) with a fixture lit. It should go dark (blackout is sent before the window
+   closes). Closing the window alone leaves it lit: the show runs on, with the tray icon.
 5. Sustained: `ghostshow soak --minutes 30 --opendmx /dev/ttyUSB0 --dark` (keeps fixtures at 0) and compare the
    report with [results/soak-opendmx-30min.md](results/soak-opendmx-30min.md).
 

@@ -76,7 +76,8 @@ sealed class WindowRig : IDisposable
         Host = new WindowHost(show, Window.StorageProvider, new Dialogs.SaveChangesDialogPrompt(Window), NullLogger<MainViewModel>.Instance);
         Window.Host = Host;
         Window.Show();
-        var start = Host.StartAsync(null);
+        Wait(show.StartAsync());
+        Host.Connect();
         Pump(300);
         ViewModel.ShowEditor();
         Editor.PixelsPerSecond = 60;
@@ -136,10 +137,17 @@ sealed class WindowRig : IDisposable
     /// <summary>Lets the UI thread work until this is done (5 s at most), and returns what it gave.</summary>
     public static T Wait<T>(Task<T> task)
     {
+        Wait((Task)task);
+        return task.GetAwaiter().GetResult();
+    }
+
+    /// <summary>Lets the UI thread work until this is done (5 s at most).</summary>
+    public static void Wait(Task task)
+    {
         var until = DateTime.UtcNow.AddSeconds(5);
         while (!task.IsCompleted && DateTime.UtcNow < until) Pump(10);
         Assert.True(task.IsCompleted, "Not done in 5 seconds.");
-        return task.GetAwaiter().GetResult();
+        task.GetAwaiter().GetResult();
     }
 
     /// <summary>Lets the UI thread catch up: layout, bindings, posted work.</summary>
@@ -241,7 +249,7 @@ sealed class WindowRig : IDisposable
         return All(Canvas.LastMenu?.Items ?? throw new InvalidOperationException("No menu is open.")).First(i => i.Header as string == header);
     }
 
-    /// <summary>The close warning, once it's open (closing asks the show's thread what's live first).</summary>
+    /// <summary>The close warning, once it's open (quitting asks the show's thread what's live first).</summary>
     public Dialogs.CloseDialog? CloseDialog()
     {
         var until = DateTime.UtcNow.AddSeconds(5);
@@ -252,17 +260,15 @@ sealed class WindowRig : IDisposable
 
     public void Dispose()
     {
+        // Quit, as File → Exit does: the close warning, shown every time once the show's thread has said what's live, is
+        // answered "Quit" (without saving), so the show stops before the next test starts.
         if (Window.IsVisible)
         {
-            bool closed = false;
-            Window.Closed += (_, _) => closed = true;
-            Window.Close();
-            // The close warning, shown every time once the show's thread has said what's live: answered "Close" (without
-            // saving), so the window shuts down; then the server has stopped before the next test starts.
+            var quitting = Window.QuitAsync();
             CloseDialog()?.Close(SaveChoice.DontSave);
-            var until = DateTime.UtcNow.AddSeconds(5);
-            while (!closed && DateTime.UtcNow < until) Pump(10);
+            Wait(quitting);
         }
+        if (!Host.Show.IsStopped) Wait(Host.Show.ShutdownAsync());   // the window was closed: the show ran on
         Audio.Dispose();
         _probe.Dispose();
         if (Directory.Exists(_config)) Directory.Delete(_config, recursive: true);

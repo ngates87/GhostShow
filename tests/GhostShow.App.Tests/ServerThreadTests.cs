@@ -54,14 +54,17 @@ public class ServerThreadTests
         WindowRig.Pump(100);
         Assert.True(rig.ViewModel.Playback.IsPlaying);
 
-        // Closing asks the server what's live, then stops it and its thread.
-        rig.Window.Close();
+        // Quitting asks the server what's live, then stops it and its thread.
+        var quitting = rig.Window.QuitAsync();
         var dialog = Assert.IsType<Dialogs.CloseDialog>(rig.CloseDialog());
         WindowRig.Pump(50);
         var text = string.Join("\n", dialog.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
         Assert.Contains("Playing: Renamed in the window", text);
-        rig.Dispose();   // answers it: Close, without saving
+        dialog.Close(SaveChoice.DontSave);
+        Assert.True(WindowRig.Wait(quitting));
         Assert.False(rig.Window.IsVisible);
+        Assert.True(show.IsStopped);
         Assert.False(show.InvokeAsync(() => true).Wait(500));   // the show's thread has stopped
+        rig.Dispose();
     });
 }

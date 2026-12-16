@@ -1,5 +1,6 @@
 using Avalonia;
 using GhostShow.App;
+using GhostShow.Server;
 
 // Only one copy runs at a time (see SingleInstance): a second start brings the running window to the front instead.
 using var instance = SingleInstance.TryClaim(SingleInstance.DefaultName);

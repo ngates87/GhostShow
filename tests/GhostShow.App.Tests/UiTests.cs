@@ -920,7 +920,7 @@ public class UiTests
     });
 
     [Fact]
-    public Task Closing_while_the_show_is_live_asks_first_and_Enter_keeps_it_open() => Ui.Run(() =>
+    public Task Quitting_while_the_show_is_live_asks_first_and_Enter_keeps_it_running() => Ui.Run(() =>
     {
         using var rig = new WindowRig();
         var main = rig.Editor.SelectedTimeline!;
@@ -928,7 +928,7 @@ public class UiTests
         rig.Session.Engine.SetChannel(1, 10, 200);
         WindowRig.Pump(200);
 
-        rig.Window.Close();
+        var quitting = rig.Window.QuitAsync();
         var dialog = Assert.IsType<Dialogs.CloseDialog>(rig.CloseDialog());
         WindowRig.Pump(50);
         var text = string.Join("\n", dialog.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text));
@@ -936,7 +936,7 @@ public class UiTests
         Assert.Contains("Not blacked out: Fog", text);
         Assert.Contains("Playing: Main", text);
         var buttons = dialog.GetVisualDescendants().OfType<Button>().Where(b => b.IsVisible).ToList();
-        Assert.Equal(["Close anyway", "Cancel"], buttons.Select(b => b.Content as string));
+        Assert.Equal(["Quit anyway", "Cancel"], buttons.Select(b => b.Content as string));
         Assert.True(buttons[1].IsDefault);
 
         dialog.KeyPress(Key.Enter, RawInputModifiers.None, PhysicalKey.Enter, null);   // a stray Enter
@@ -947,17 +947,17 @@ public class UiTests
     });
 
     [Fact]
-    public Task The_close_warning_offers_to_save_and_otherwise_defaults_to_closing() => Ui.Run(() =>
+    public Task The_close_warning_offers_to_save_and_otherwise_defaults_to_quitting() => Ui.Run(() =>
     {
         static List<Button> Buttons(CloseWarning warning) =>
             new Dialogs.CloseDialog(warning).GetLogicalDescendants().OfType<Button>().Where(b => b.IsVisible).ToList();
 
         var quiet = Buttons(new CloseWarning("haunt", false, [], 0, [], [], 0));
-        Assert.Equal(["Close", "Cancel"], quiet.Select(b => b.Content as string));
+        Assert.Equal(["Quit", "Cancel"], quiet.Select(b => b.Content as string));
         Assert.True(quiet[0].IsDefault);
 
         var unsaved = Buttons(new CloseWarning("haunt", true, [], 0, [], [], 0));
-        Assert.Equal(["Save and close", "Close without saving", "Cancel"], unsaved.Select(b => b.Content as string));
+        Assert.Equal(["Save and quit", "Quit without saving", "Cancel"], unsaved.Select(b => b.Content as string));
         Assert.True(unsaved[0].IsDefault);
 
         var live = Buttons(new CloseWarning("haunt", true, ["Fog"], 0, [], [], 0));

@@ -111,10 +111,10 @@ public class UnsavedChangesGuardTests
             "Paused: Scare and Ambient",
             "2 devices are connected",
         ], live.Lines);
-        Assert.Equal("Closing stops every timeline and its sound, blacks out every fixture and disconnects the devices.", live.Consequence);
+        Assert.Equal("Quitting stops every timeline and its sound, blacks out every fixture and disconnects the devices.", live.Consequence);
 
         var held = new CloseWarning("haunt.json", false, [], 1, [], [], 0);   // only a channel no fixture is on
         Assert.Equal(["Not blacked out: 1 channel with no fixture"], held.Lines);
-        Assert.Equal("Closing blacks out every fixture.", held.Consequence);
+        Assert.Equal("Quitting blacks out every fixture.", held.Consequence);
     }
 }

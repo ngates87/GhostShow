@@ -10,9 +10,10 @@ namespace GhostShow.App;
 /// <summary>
 /// <see cref="IThisComputer"/> for a window in the same program as the server: each call runs on the show's thread,
 /// and what the server reports is gathered there and handed to the UI thread. The window never touches the server's
-/// objects itself, so the two needn't share a thread (docs/plan-remote.md, step 7 parts 3 and 4).
+/// objects itself, so the two needn't share a thread (docs/plan-remote.md, step 7 parts 3 and 4). One per window:
+/// disposed when it closes, so the next window's starts afresh.
 /// </summary>
-sealed class LocalThisComputer : IThisComputer
+sealed class LocalThisComputer : IThisComputer, IDisposable
 {
     public const string BlackoutDone = "Blackout: playback stopped and every manual level set to 0.";
 
@@ -21,39 +22,75 @@ sealed class LocalThisComputer : IThisComputer
     readonly ILogger _logger;
     int _ownReplacements;   // the window's own new, open or import under way (on the show's thread)
     volatile HashSet<int> _adapters = [];   // universes with a real adapter, replaced whole
+    bool _closed;   // the window has closed: nothing more is handed to it (UI thread)
 
     public LocalThisComputer(ShowServer server, ILogger logger)
     {
         _server = server;
         _thread = server.Services.Thread;
         _logger = logger;
+        // Only a window writes them (when a panel is dragged), and the last one has closed: safe to read here.
         Panels = Copy(server.Services.Settings.Panels);
-
-        // All of these come on the show's thread.
-        var files = server.Files;
-        files.Changed += FilesNow;
-        files.RecentChanged += FilesNow;
-        files.Status += message => Ui(() => Notice?.Invoke(message));
-        files.Problem += message => Ui(() => Problem?.Invoke(message));
-        server.Problem += message => Ui(() => Problem?.Invoke(message));
-        server.DeviceBlackout += () => Ui(() => Notice?.Invoke(BlackoutDone));
-        server.Control.OpenRequested += id => Ui(() => OpenRequested?.Invoke(id));
-        server.ScreensFollowShow = () =>
-        {
-            if (_ownReplacements == 0) Ui(() => ShowReplacedElsewhere?.Invoke());
-            return Task.CompletedTask;
-        };
-        server.Remote.Changed += RemoteAccessNow;
-        server.Outputs.Changed += AdaptersNow;
-        _thread.Post(() =>
-        {
-            FilesNow();
-            RemoteAccessNow();
-            AdaptersNow();
-        });
+        _thread.Post(Attach);
     }
 
-    static void Ui(Action action) => Dispatcher.UIThread.Post(action);
+    /// <summary>On the show's thread: hears what the server reports from now on, and how things stand now.</summary>
+    void Attach()
+    {
+        var files = _server.Files;
+        files.Changed += FilesNow;
+        files.RecentChanged += FilesNow;
+        files.Status += OnStatus;
+        files.Problem += OnProblem;
+        _server.Problem += OnProblem;
+        _server.DeviceBlackout += OnDeviceBlackout;
+        _server.Control.OpenRequested += OnOpenRequested;
+        _server.ScreensFollowShow = ScreensFollowShow;
+        _server.Remote.Changed += RemoteAccessNow;
+        _server.Outputs.Changed += AdaptersNow;
+        FilesNow();
+        RemoteAccessNow();
+        AdaptersNow();
+    }
+
+    void Detach()
+    {
+        var files = _server.Files;
+        files.Changed -= FilesNow;
+        files.RecentChanged -= FilesNow;
+        files.Status -= OnStatus;
+        files.Problem -= OnProblem;
+        _server.Problem -= OnProblem;
+        _server.DeviceBlackout -= OnDeviceBlackout;
+        _server.Control.OpenRequested -= OnOpenRequested;
+        if (_server.ScreensFollowShow == ScreensFollowShow) _server.ScreensFollowShow = () => Task.CompletedTask;
+        _server.Remote.Changed -= RemoteAccessNow;
+        _server.Outputs.Changed -= AdaptersNow;
+    }
+
+    /// <summary>The window has closed (on the UI thread): the server goes on without it.</summary>
+    public void Dispose()
+    {
+        _closed = true;
+        _thread.Post(Detach);
+    }
+
+    void OnStatus(string message) => Ui(() => Notice?.Invoke(message));
+    void OnProblem(string message) => Ui(() => Problem?.Invoke(message));
+    void OnDeviceBlackout() => Ui(() => Notice?.Invoke(BlackoutDone));
+    void OnOpenRequested(Guid timeline) => Ui(() => OpenRequested?.Invoke(timeline));
+
+    /// <summary>Another show is open: unless the window opened it itself, it shows the editor and the guide again.</summary>
+    Task ScreensFollowShow()
+    {
+        if (_ownReplacements == 0) Ui(() => ShowReplacedElsewhere?.Invoke());
+        return Task.CompletedTask;
+    }
+
+    void Ui(Action action) => Dispatcher.UIThread.Post(() =>
+    {
+        if (!_closed) action();
+    });
 
     Task<T> OnShow<T>(Func<Task<T>> work) => _thread.InvokeAsync(work).Unwrap();
     Task OnShow(Func<Task> work) => _thread.InvokeAsync(work).Unwrap();

@@ -1,13 +1,14 @@
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
 
-namespace GhostShow.App;
+namespace GhostShow.Server;
 
 /// <summary>
 /// Only one GhostShow runs at a time: two copies would fight over the DMX interfaces and sound cards, and a show
 /// saved in one would overwrite the other's changes. The first copy holds a named lock for as long as it runs and
 /// listens for a "show yourself" message. A second copy finds the lock taken, sends that message so the running
-/// window comes to the front, and quits.
+/// window comes to the front (or opens, if only the tray icon was showing), and quits. The desktop app and
+/// `ghostshow serve` share the lock: either is this computer's GhostShow.
 ///
 /// The lock is a named mutex: the operating system releases it when the process ends, even after a crash, so a
 /// crashed GhostShow never blocks the next start. The message goes over a named pipe (Windows) or a local socket

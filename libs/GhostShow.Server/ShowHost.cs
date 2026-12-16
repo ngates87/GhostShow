@@ -14,6 +14,7 @@ public sealed class ShowHost
 {
     readonly DedicatedShowThread? _ownThread;
     readonly ILogger _logger;
+    Task<bool>? _stopping;
 
     ShowHost(ShowServer server, DedicatedShowThread? ownThread, ILogger logger)
     {
@@ -66,9 +67,14 @@ public sealed class ShowHost
 
     /// <summary>
     /// Stops the server (<see cref="ShowServer.ShutdownAsync"/>: devices are told, the outputs send their blackout
-    /// last), then its thread. False if an output didn't stop in time.
+    /// last), then its thread. False if an output didn't stop in time. Asked again, it's the same stop.
     /// </summary>
-    public async Task<bool> ShutdownAsync()
+    public Task<bool> ShutdownAsync() => _stopping ??= StopAsync();
+
+    /// <summary>Whether it has been stopped, or is stopping.</summary>
+    public bool IsStopped => _stopping is not null;
+
+    async Task<bool> StopAsync()
     {
         bool clean = await Thread.InvokeAsync(Server.ShutdownAsync).Unwrap();
         Server.Services.Probe.Dispose();

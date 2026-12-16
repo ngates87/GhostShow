@@ -138,8 +138,8 @@ Core, where it is unit tested.
 **Saving show changes.** Edits to a saved show auto-save on the show computer after a short idle delay. Saves are
 serialized; if another edit arrives while a snapshot is being written, the show remains dirty and another save writes
 the latest state. Save / Ctrl+S still saves immediately. A new show or an older single-file show needs its first folder
-chosen on the show computer. New, Open and closing the window still go through `UnsavedChangesGuard` when a show has
-unsaved changes. Machine settings (hardware assignments) are saved as soon as they change.
+chosen on the show computer. New and Open still go through `UnsavedChangesGuard` when a show has unsaved changes, and
+so does Quit; closing the window doesn't, as the show (unsaved changes and all) runs on without it. Machine settings (hardware assignments) are saved as soon as they change.
 
 ## Editing the show
 
@@ -194,7 +194,7 @@ version of these calls goes over the network to the show computer's `ShowPlaybac
 | Device unplugged mid-show | Next send fails → Faulted, logged, device closed, reconnect every 2 s. USB adapters are found again by serial number, even on a different USB socket |
 | Device comes back | Reconnects, logs it, output resumes with current values |
 | Output thread bug | Logged as critical, status Faulted; the app keeps running |
-| Controlled stop (closing the app, ending a CLI run, changing an output) | Sends all-zero frames for 0.5 s (blackout), disconnects, releases the device. The window waits for this before closing. `StopAsync` gives up after 3 s and logs it if a driver hangs |
+| Controlled stop (quitting the app, ending a CLI run, changing an output) | Sends all-zero frames for 0.5 s (blackout), disconnects, releases the device. Quit waits for this before the window closes. `StopAsync` gives up after 3 s and logs it if a driver hangs |
 | Crash, power loss, unplugging | Nothing can be sent. Fixtures follow their own DMX-loss setting (see below) |
 | Audio device missing or unplugged | Reported on the Audio screen and in Diagnostics, retried every 3 s; when it's back, sounds that should be playing restart at the right place. An output whose device is missing plays on Main meanwhile (and is listed under the toolbar's ⚠). Lighting is unaffected |
 | Serial input device missing, in use or unplugged | Said on the Inputs screen and under the toolbar's ⚠, retried every 3 s; commands are read again as soon as it's back, also when a USB device comes back on another port (found by its serial number). A port a DMX adapter is on is never opened for input |

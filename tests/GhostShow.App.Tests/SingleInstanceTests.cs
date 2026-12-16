@@ -1,4 +1,4 @@
-using GhostShow.App;
+using GhostShow.Server;
 
 namespace GhostShow.App.Tests;
 

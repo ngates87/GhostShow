@@ -1,4 +1,5 @@
 using GhostShow.Audio;
+using GhostShow.Core.Diagnostics;
 using GhostShow.Core.Engine;
 using GhostShow.Core.Fixtures;
 using GhostShow.Core.Model;
@@ -7,6 +8,7 @@ using GhostShow.Core.Timeline;
 using GhostShow.Core.Storage;
 using GhostShow.Dmx;
 using GhostShow.Dmx.Discovery;
+using GhostShow.Server;
 using Microsoft.Extensions.Logging;
 
 return args.Length == 0 ? Usage() : args[0] switch
@@ -18,6 +20,7 @@ return args.Length == 0 ? Usage() : args[0] switch
     "soak" => await Soak(args),
     "soak-playback" => await SoakPlayback(args),
     "library" => await Library(args),
+    "serve" => await Serve(args),
     _ => Usage(),
 };
 
@@ -32,6 +35,11 @@ static int Usage()
                                                  <timeline>: its path in the tree, e.g. "Rooms/Lightning Room"
                                                  play one of the show's timelines (Ctrl+C stops)
         ghostshow library [download]             show the fixture library; download/update the Open Fixture Library
+        ghostshow serve  [<show>] [--remote] [--port N]
+                                                 run the show computer with no window (Ctrl+C stops it): the show used
+                                                 last (or <show>), its outputs, inputs and triggers, and Remote Access
+                                                 as left in the app; --remote switches Remote Access on (and leaves it
+                                                 on), on port N if given. Not while the GhostShow app is running.
         ghostshow soak   [--minutes N] [--opendmx PORT | --usb PORT] [--dark] [--report FILE]
                                                  sustained-output test (default 30 min on the simulator);
                                                  --dark keeps fixtures at 0 so it's safe on a live rig
@@ -314,6 +322,65 @@ static ILoggerFactory CreateLoggerFactory() => LoggerFactory.Create(builder => b
         options.SingleLine = true;
         options.TimestampFormat = "HH:mm:ss ";
     }));
+
+static async Task<int> Serve(string[] args)
+{
+    // The app and serve are the same GhostShow: never two at once (they'd fight over the DMX adapters and the show).
+    using var instance = SingleInstance.TryClaim(SingleInstance.DefaultName);
+    if (instance is null)
+    {
+        Console.Error.WriteLine("GhostShow is already running on this computer (the app, or another ghostshow serve). Quit it first.");
+        return 1;
+    }
+    var recent = new RecentEventsLog();   // a device's Diagnostics screen shows them
+    using var loggers = LoggerFactory.Create(builder => builder
+        .SetMinimumLevel(LogLevel.Information)
+        .AddProvider(recent)
+        .AddSimpleConsole(options => { options.SingleLine = true; options.TimestampFormat = "HH:mm:ss "; }));
+    var logger = loggers.CreateLogger("GhostShow");
+    instance.ShowRequested += () =>
+        logger.LogWarning("GhostShow was started again here, but this one has no window (ghostshow serve). Stop it (Ctrl+C) to use the app.");
+
+    var (host, settingsError) = await ShowHost.CreateAsync(loggers, AppPaths.Default, recent);
+    if (settingsError is not null) logger.LogWarning("{Problem}", settingsError);
+    await host.StartAsync();
+    var server = host.Server;
+
+    if (args.Skip(1).FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal)) is { } show
+        && ArgValue(args, "--port") != show
+        && !await host.InvokeAsync(() => server.Files.OpenAsync(show)).Unwrap())
+        logger.LogError("Couldn't open {Show}; carrying on with the show that was open.", show);
+
+    if (args.Contains("--remote"))
+    {
+        int port = int.TryParse(ArgValue(args, "--port"), out int asked) ? asked : await host.InvokeAsync(() => server.Remote.Port);
+        if (await host.InvokeAsync(() => server.Remote.SetEnabledAsync(true, port)).Unwrap() is { } problem)
+            logger.LogError("Remote Access didn't start: {Problem}", problem);
+    }
+
+    var (name, file, remoteOn, addresses, pin) = await host.InvokeAsync(() =>
+        (server.Files.ShowName, server.Files.ShowFile, server.Remote.IsOn, server.Remote.Server.Addresses, server.Remote.Server.Pairing.Pin));
+    Console.WriteLine($"Running {name} ({file}).");
+    if (!remoteOn) Console.WriteLine("Remote Access is off: nothing on the network can reach it. Run with --remote to switch it on.");
+    else if (addresses.Count == 0) Console.WriteLine("Remote Access is on, but this computer isn't on a network devices could reach it on.");
+    else Console.WriteLine($"Remote Access is on: on a device, open {string.Join(" or ", addresses)} and enter the PIN {pin}.");
+    Console.WriteLine("Ctrl+C stops the show.");
+
+    var stop = new TaskCompletionSource();
+    Console.CancelKeyPress += (_, e) =>
+    {
+        e.Cancel = true;   // stop cleanly below, so the outputs send their blackout
+        stop.TrySetResult();
+    };
+    using var terminate = System.Runtime.InteropServices.PosixSignalRegistration.Create(System.Runtime.InteropServices.PosixSignal.SIGTERM, context =>
+    {
+        context.Cancel = true;
+        stop.TrySetResult();
+    });
+    await stop.Task;
+    Console.WriteLine("Stopping: devices are told, then every output blacks out.");
+    return await host.ShutdownAsync() ? 0 : 2;
+}
 
 /// <summary>--silent: say which sound would have played, and when it stops, instead of playing it.</summary>
 sealed class ConsoleAudioOutput : IAudioOutput

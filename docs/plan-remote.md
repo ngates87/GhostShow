@@ -436,10 +436,19 @@ Small steps; each one leaves the app working.
       show opens); the UI thread's start-up p95 halved (607 to 286 ms), and steady is unchanged (p95 0.2 ms, max
       10 ms). The one long wait left at start-up is the window loading its own copy of a big show. See
       [performance.md](performance.md#working-the-show-over-the-connection).
-   5. **The server without a window.** Closing the window leaves the show running, with a tray icon: Open GhostShow
-      brings a window back (as starting it again does), Quit stops the show after the close warning. A screen that
-      crashes closes its window, not the show. `ghostshow-app --background` starts with only the tray icon, and
-      `ghostshow serve` runs the server with no UI at all (a show computer with no screen, on Linux say).
+   5. **The server without a window (done 2026-12-15).** Closing the window leaves the show running, with a tray
+      icon: clicking it or Open GhostShow brings a window back (as starting it again does), and Quit GhostShow… (or
+      File → Exit, Ctrl+Q) stops the show after the warning, which now says Quit. A window is a `WindowHost` that
+      closes on its own; its `LocalThisComputer` attaches on the show's thread and detaches when it closes, so the next
+      window starts afresh. An exception on the UI thread is a window's (`WindowCrashGuard`): that window closes, the
+      show runs on, and a fresh window opens saying so (unless the last broke within 30 s). `ghostshow-app
+      --background` starts with only the tray icon. `ghostshow serve [<show>] [--remote] [--port N]` runs the server
+      with no UI at all (a show computer with no screen, on Linux say), sharing the app's single-instance lock (now
+      in GhostShow.Server). Tried by hand on an empty settings folder: it starts, serves Remote Access, and a second
+      copy refuses; its Ctrl+C stop is `ShowHost.ShutdownAsync`, as the UI tests' Quit. The app, by hand on the same:
+      `--background` starts with no window, starting it again opens one, closing that leaves it running, and starting
+      again opens a new one. Not tried: clicking the tray icon's menu, and starting GhostShow while `serve` runs (it
+      asks `serve` for a window, which can only log that it has none).
    6. **Starting at login,** from a setting on this computer and from the installer: the tray icon only, so the show
       (and Remote Access, if it's on) is there without anyone opening GhostShow.
 
