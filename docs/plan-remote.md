@@ -272,6 +272,7 @@ Small steps; each one leaves the app working.
    Moving a screen takes a change to its view models and a small interface: the pattern holds.
 3. **Browser tests in the repo** (Playwright, with their own small host), started alongside step 2 so that moved screens
    have a safety net. With them, a check that the page and the server are the same version, so a stale `/app/` says so.
+   Still open (2026-12-16): it needs the browser build, so the WebAssembly tools, on the computer that runs them.
 4. **Split out the server:** a project with the engine, DMX, audio, saving and the remote server, and no Avalonia. The
    desktop app hosts it in-process at first. `GhostShow.Cli` already runs the engine, DMX and audio with no window.
    Surveyed 2026-11-20, after the shared view: what the server needs still lives in the desktop's view models in five
@@ -402,6 +403,10 @@ Small steps; each one leaves the app working.
    - buttons, and the Diagnostics section;
    - the file menu, with a browser for the show computer's folders (choosing a sound, opening a show, uploading sounds
      from the laptop).
+
+   **Done:** Audio, buttons and Diagnostics through the shared view (plan-shared-view.md steps 4-7, 2026-11-20); the
+   file menu in step 8, by name in the show computer's library and with uploads rather than a folder browser (decided
+   2026-11-20).
 7. **Run the server on its own:** autostart and packaging (the Windows installer already serves `/app/` with no setup,
    from the desktop app). One place in the server builds it (`ShowServer`, step 5 part 4.1), and it runs on its own
    show thread (`DedicatedShowThread`). Then delete the old direct path and what's left of `ShellView.cs`.
