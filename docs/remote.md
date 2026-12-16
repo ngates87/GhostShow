@@ -75,10 +75,14 @@ Audio shows the show computer's devices and the files used by the show; its sett
   back an edit made on the desktop, and the other way round.
 - **Edits save themselves** on the show computer about half a second after you pause, once the show has a name, and the
   bottom corner shows Saving… and Saved. Ctrl+S saves straight away.
-- **The File menu:** New, Open, Save and Rename. A new show has no name until File → Save (or Ctrl+S) asks for one. Shows
-  made this way are kept in `Documents/GhostShow/<show name>` on the show computer, and Open lists the shows in that
-  folder. Rename also renames the show's folder, wherever it is. Leaving a show that
-  has never been saved asks first; any other is saved before it's left.
+- **The File menu:** New, Open, Save, Save As and Rename. A new show has no name until File → Save (or Ctrl+S) asks for
+  one. Shows made this way are kept in `Documents/GhostShow/<show name>` on the show computer, and Open lists the shows
+  in that folder. Save As makes a copy under another name and opens it. Rename also renames the show's folder, wherever
+  it is. Leaving a show that has never been saved asks first; any other is saved before it's left.
+- **Files go both ways.** A sound chosen for a clip on the device is sent to the show computer, which keeps it in the
+  show's `audio` folder (a show never saved keeps it aside until its first save brings it in). File → Import VenueMagic
+  Project sends a project: the `.vmp`, or its folder zipped, since a page can't send a folder. File → Download Show
+  (.zip), and Download beside each show on Home, downloads a show's folder zipped, with its sounds (saved first).
 - **The Envelope Editor** opens over the timeline screen, since a browser page can't open a second window. Close goes
   back to the timeline.
 - **If the connection drops,** the bar along the bottom says so. Edits made until it's back aren't kept: when it
@@ -208,6 +212,12 @@ Audio shows the show computer's devices and the files used by the show; its sett
 - **The fixture library:** `GET /api/library?token=…` gives the whole library, one profile per line of JSON, compressed
   with gzip: about 2,000 profiles, half a megabyte. A device fetches it the first time Lighting is opened. See
   `libs/GhostShow.Web/RemoteServer.Library.cs` and `apps/GhostShow.App/Client/RemoteFixtureLibrary.cs`.
+- **Files:** `POST /api/upload?token=…&kind=sound|venueMagic&name=…`, with the file as the body (up to 2 GB). A sound
+  answers `{"file"}`, what a clip stores to play it ("audio/scream.wav"), made on the show computer since only it knows
+  the show's folder; a VenueMagic project (`discardUnsaved=true` once the person agreed to lose a show never saved)
+  becomes the open show and answers `{"summary"}`. `GET /api/show.zip?token=…[&name=…]` downloads the open show, or one
+  in the library by name, zipped (409 and a reason if it can't). Both are editor-only. See
+  `libs/GhostShow.Web/RemoteServer.Files.cs` and `apps/GhostShow.App/Client/RemoteFiles.cs`.
 - **Close codes:** a device that isn't paired, or was removed, is closed with code 4401, and the page goes back to
   pairing.
 - **Building the page:** `dotnet build` builds it when Node.js is installed (`npm ci`, then `npm run build`, only

@@ -73,6 +73,9 @@ public sealed class ShowFiles : IDisposable
     public bool NeedsFirstSave => _session.FilePath is null || _session.IsSingleFileShow;
 
     /// <summary>Its folder's name, or its old file's, or (unsaved) its name.</summary>
+    /// <summary>The open show's folder (for a show from an older version, the one its file is in); null if it has none yet.</summary>
+    public string? Folder => _session.ShowFolder;
+
     public string ShowName => _session.ShowFolder is { } folder && !_session.IsSingleFileShow ? Path.GetFileName(folder)
                             : _session.FilePath is { } file ? Path.GetFileName(file)
                             : _session.Project.Name;
@@ -371,6 +374,145 @@ public sealed class ShowFiles : IDisposable
             if (open) _saveGate.Release();
         }
         return null;
+    }
+
+    // ---- files from and to a device ----
+
+    /// <summary>Where sounds sent from a device wait while the open show has never been saved (its first save copies them in).</summary>
+    public string WaitingSoundsFolder => Path.Combine(_paths.ConfigDirectory, "uploads", "sounds");
+
+    /// <summary>Where projects sent from a device to import are kept (an imported show's sounds stay there until it's saved).</summary>
+    public string ImportsFolder => Path.Combine(_paths.ConfigDirectory, "uploads", "imports");
+
+    /// <summary>Where a sound sent from a device goes: the open show's audio folder, or, never saved, <see cref="WaitingSoundsFolder"/>.</summary>
+    public string SoundFolder() =>
+        !NeedsFirstSave && _session.ShowFolder is { } folder ? Path.Combine(folder, AudioCollector.Folder) : WaitingSoundsFolder;
+
+    /// <summary>
+    /// A sound sent from a device, kept in <see cref="SoundFolder"/> under a name not taken there: what a clip stores
+    /// for it (made here, where the show's folder is known: "audio/thunder.wav" for a saved show), or why not.
+    /// </summary>
+    public async Task<(string? Error, string File)> ReceiveSoundAsync(Stream content, string fileName)
+    {
+        string name = TimelineNames.Sanitize(Path.GetFileName(fileName), "sound");
+        if (!(name.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".mp3", StringComparison.OrdinalIgnoreCase)))
+            return ("GhostShow plays WAV and MP3 sounds.", "");
+        string folder = SoundFolder();
+        try
+        {
+            string received = await Task.Run(() => ReceiveAsync(content, folder, name));   // off the show's thread: it may be large
+            return (null, AudioPaths.ToReference(received, _session.ShowFolder));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return ($"Couldn't keep {name} on the show computer: {ex.Message}", "");
+        }
+    }
+
+    /// <summary>
+    /// A VenueMagic project sent from a device to import: a .vmp, or a .zip of its folder, unpacked in a folder of its
+    /// own in <see cref="ImportsFolder"/> (the imported show's sounds are used from there until it's saved). The
+    /// project file's path, or why not.
+    /// </summary>
+    public async Task<(string? Error, string Project)> ReceiveProjectAsync(Stream content, string fileName)
+    {
+        string name = TimelineNames.Sanitize(Path.GetFileName(fileName), "project");
+        bool zip = name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase);
+        if (!zip && !IsVenueMagicProject(name)) return ("Send a VenueMagic project (.vmp), or a .zip of its folder with its timelines and sounds.", "");
+        try
+        {
+            Directory.CreateDirectory(ImportsFolder);
+            string stem = TimelineNames.Sanitize(name.Split('.')[0], "project");
+            string folder = Path.Combine(ImportsFolder, TimelineNames.Unique(stem, Directory.EnumerateFileSystemEntries(ImportsFolder).Select(Path.GetFileName).OfType<string>()));
+            string? project = await Task.Run(async () =>
+            {
+                string received = await ReceiveAsync(content, folder, name);
+                if (!zip) return received;
+                System.IO.Compression.ZipFile.ExtractToDirectory(received, folder);   // refuses an entry that would land outside it
+                File.Delete(received);
+                return Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Where(f => IsVenueMagicProject(Path.GetFileName(f)))
+                    .OrderBy(f => f.Count(c => c == Path.DirectorySeparatorChar)).ThenBy(f => f.EndsWith(".bak", StringComparison.OrdinalIgnoreCase))
+                    .FirstOrDefault();
+            });
+            return project is null ? ($"There's no VenueMagic project (.vmp) in {name}.", "") : (null, project);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return ($"Couldn't keep {name} on the show computer: {ex.Message}", "");
+        }
+
+        static bool IsVenueMagicProject(string name) =>
+            name.EndsWith(".vmp", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".vmp.bak", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// Writes what arrives into the folder under a name not taken there ("scream 2.wav"), as a hidden part file until
+    /// it has all arrived, so a broken-off upload never looks like a whole file. Its path.
+    /// </summary>
+    static async Task<string> ReceiveAsync(Stream content, string folder, string name)
+    {
+        Directory.CreateDirectory(folder);
+        string part = Path.Combine(folder, $".{Guid.NewGuid():N}.part");
+        try
+        {
+            await using (var file = new FileStream(part, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+                await content.CopyToAsync(file);
+            string stem = name[..^Path.GetExtension(name).Length], extension = Path.GetExtension(name);
+            for (int i = 1; ; i++)
+            {
+                string target = Path.Combine(folder, i == 1 ? name : $"{stem} {i}{extension}");
+                if (File.Exists(target) || Directory.Exists(target)) continue;
+                File.Move(part, target);
+                return target;
+            }
+        }
+        finally
+        {
+            if (File.Exists(part)) File.Delete(part);
+        }
+    }
+
+    /// <summary>
+    /// Writes a show as a zip file with its folder inside: the open one (null; saved first), or one in the library by
+    /// name. Its name, or why it couldn't.
+    /// </summary>
+    public async Task<(string? Error, string Name)> ZipAsync(string? name, string zipPath)
+    {
+        string folder;
+        if (name is null)
+        {
+            if (NeedsFirstSave || _session.ShowFolder is not { } current) return ("This show hasn't been saved yet: File → Save gives it a name first.", "");
+            folder = current;
+        }
+        else
+        {
+            if (TimelineNames.Problem(name) is { } invalid) return (invalid, "");
+            folder = Path.GetFullPath(Path.Combine(_paths.ShowsDirectory, name));
+            if (!ShowFolderStore.IsShowFolder(folder)) return ($"There's no show called {name} any more.", "");
+        }
+        string showName = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder));
+        bool open = IsOpen(folder);
+        if (open && IsDirty && !await WriteAsync(folder: null)) return ($"Couldn't save {showName} first: see the show computer.", "");
+
+        // An automatic save of the open show mustn't be writing into it while it's read.
+        if (open) await _saveGate.WaitAsync();
+        try
+        {
+            await Task.Run(() =>
+            {
+                if (File.Exists(zipPath)) File.Delete(zipPath);
+                System.IO.Compression.ZipFile.CreateFromDirectory(folder, zipPath, System.IO.Compression.CompressionLevel.Fastest, includeBaseDirectory: true);
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return ($"Couldn't zip {showName}: {ex.Message}", "");
+        }
+        finally
+        {
+            if (open) _saveGate.Release();
+        }
+        return (null, showName);
     }
 
     /// <summary>Everything in the show's folder, then the copy's show.json takes its new name.</summary>

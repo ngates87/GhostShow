@@ -13,7 +13,8 @@ namespace GhostShow.Browser;
 /// <summary>
 /// The page: says what it's doing until the show has arrived, then shows the desktop app's own main view
 /// (<see cref="MainView"/>) on the same model as the show computer's window (<see cref="ConnectedShellViewModel"/>),
-/// over this page's connection. What's left here is a page's own: its title, <c>?open=</c>, and Ctrl+S.
+/// over this page's connection. What's left here is a page's own: its title, <c>?open=</c>, Ctrl+S, and its file picker
+/// and downloads.
 /// </summary>
 sealed class ShellView : Border
 {
@@ -43,6 +44,8 @@ sealed class ShellView : Border
             if (!_shown)
             {
                 _shown = true;
+                // The page's own picker and downloads: files go to and from the show computer.
+                if (TopLevel.GetTopLevel(this) is { } page) _shell.UseDeviceFiles(page.StorageProvider, page.Launcher);
                 Child = new MainView { DataContext = _shell };
                 OpenFromAddress();
             }

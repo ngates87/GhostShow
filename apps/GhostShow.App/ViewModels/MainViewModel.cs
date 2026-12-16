@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using GhostShow.App.Client;
 using GhostShow.Core.Engine;
 using GhostShow.Core.Storage;
+using GhostShow.Core.Timeline;
 using Microsoft.Extensions.Logging;
 
 namespace GhostShow.App.ViewModels;
@@ -18,8 +19,6 @@ namespace GhostShow.App.ViewModels;
 public sealed partial class MainViewModel : ConnectedShellViewModel
 {
     static readonly FilePickerFileType OldShowFiles = new("GhostShow single-file show (older versions)") { Patterns = ["*.json"] };
-    static readonly FilePickerFileType AudioFiles = new("Audio (WAV, MP3)") { Patterns = ["*.wav", "*.mp3", "*.WAV", "*.MP3"] };
-    static readonly FilePickerFileType VenueMagicProjects = new("VenueMagic project") { Patterns = ["*.vmp", "*.vmp.bak"] };
 
     readonly IThisComputer _thisComputer;
     readonly IStorageProvider _storage;
@@ -231,7 +230,7 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
     protected override async Task ImportVenueMagic()
     {
         if (await ReadyToLeaveAsync("importing a VenueMagic project") is null) return;
-        var files = await _storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Choose a VenueMagic project (.vmp)", FileTypeFilter = [VenueMagicProjects] });
+        var files = await _storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Choose a VenueMagic project (.vmp)", FileTypeFilter = [VenueMagicProject] });
         if (files is not [var file] || file.TryGetLocalPath() is not { } path) return;
         await ImportVenueMagicAsync(path);
     }
@@ -311,8 +310,8 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
 
     protected override async Task<string?> PickAudioFileAsync()
     {
-        var files = await _storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Choose a sound", FileTypeFilter = [AudioFiles] });
-        return files is [var file] ? file.TryGetLocalPath() : null;
+        var files = await _storage.OpenFilePickerAsync(new FilePickerOpenOptions { Title = "Choose a sound", FileTypeFilter = [SoundFiles] });
+        return files is [var file] && file.TryGetLocalPath() is { } path ? AudioPaths.ToReference(path, _thisComputer.Files.Folder) : null;
     }
 
     protected override void ReportError(string message)

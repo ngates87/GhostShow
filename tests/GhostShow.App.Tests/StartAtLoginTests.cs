@@ -1,5 +1,6 @@
 using GhostShow.App.ViewModels;
 using GhostShow.Core.Inputs;
+using GhostShow.Core.Playback;
 using GhostShow.Core.Storage;
 
 namespace GhostShow.App.Tests;

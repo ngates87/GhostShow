@@ -489,6 +489,18 @@ Small steps; each one leaves the app working.
       a device's model as it is, so the browser page builds one. Tests: `FileMenuTests`.
    3. **Files in and out.** From a device: a sound, a VenueMagic project or a fixture file comes in by upload (the
       browser's file picker, then an HTTP upload with the device's token), and a show goes out as a zip download.
+
+      **Done (2026-12-16),** without fixture files: no device imports one yet, the show computer included, so there's
+      nothing to send one to. `POST /api/upload` takes a sound into the open show's `audio` folder (a show never saved
+      keeps it in the config folder's `uploads/sounds` until its first save copies it in) or a VenueMagic project
+      (`.vmp`, or its folder zipped) into `uploads/imports`, and imports it there (`ShowServer.ImportVenueMagicAsync`,
+      moved from the window). `GET /api/show.zip` zips a show (saved first). On a device, File → Import VenueMagic
+      Project, Download Show (.zip), Home's Download, and choosing a sound for a clip use the page's own picker and
+      launcher (`ConnectedShellViewModel.UseDeviceFiles`). Choosing a sound now gives what the clip stores, made where
+      the show's folder is known: since step 7 part 3 the window stored a full path even for a sound inside the show's
+      folder, which a Rename would have broken. A page sends a file from memory, so a very large sound needs the
+      browser to hold it; not tried in a browser. Tests: `DeviceFilesTests`, and the upload and zip tests in
+      `RemoteServerTests`.
 9. **Browser polish:**
    - A symbol font (▾ and ⚙ show as boxes).
    - Checking which keyboard shortcuts the browser takes first (Ctrl+W can't be taken back), and whether plain `http://`

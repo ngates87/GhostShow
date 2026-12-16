@@ -73,6 +73,29 @@ public interface IShowControl
     /// <summary>Renames the open show and its folder.</summary>
     Task<string?> RenameShowAsync(string name);
 
+    /// <summary>
+    /// A sound sent from a device (WAV or MP3), kept where the open show keeps its sounds, its audio folder, under a
+    /// name not taken there; a show never saved has no folder yet, so its sounds wait elsewhere and its first save
+    /// copies them in. What a clip stores to play it (relative to the show's folder, e.g. "audio/thunder.wav", or a
+    /// path on the show computer: see AudioPaths), or why not.
+    /// </summary>
+    /// <param name="fileName">The file's name, as the device had it.</param>
+    Task<(string? Error, string File)> ReceiveSoundAsync(Stream content, string fileName);
+
+    /// <summary>
+    /// A new show from a VenueMagic project sent from a device: a .vmp, or a .zip of its folder (with its timelines and
+    /// sounds). Its fixture types become custom types, and it's unsaved until it's given a name. The show open now is
+    /// treated as in <see cref="NewShowAsync"/>.
+    /// </summary>
+    /// <param name="fileName">The file's name, as the device had it.</param>
+    Task<VenueMagicImport> ImportVenueMagicAsync(Stream content, string fileName, bool discardUnsaved);
+
+    /// <summary>
+    /// Writes a show as a zip file, its folder inside: the open one (null), saved first, or one in the library by name.
+    /// The show's name, or why it couldn't.
+    /// </summary>
+    Task<(string? Error, string Name)> ZipShowAsync(string? name, string zipPath);
+
     /// <summary>Plays a short test tone on one of the show's audio outputs (null: Main), to check which speakers it is.</summary>
     string? TestSound(Guid? output, AudioSide side);
 }
@@ -81,3 +104,6 @@ public interface IShowControl
 /// <param name="Saved">When it was last saved (its show.json written), in UTC.</param>
 /// <param name="IsOpen">It's the show open now.</param>
 public sealed record SavedShow(string Name, DateTime Saved, bool IsOpen);
+
+/// <summary>What importing a VenueMagic project did: null <see cref="Error"/> if it did, with what it made and what it couldn't convert.</summary>
+public sealed record VenueMagicImport(string? Error, string Summary, IReadOnlyList<string> Notes);

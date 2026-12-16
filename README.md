@@ -44,8 +44,9 @@ An optional release version can be supplied, for example `dotnet run installer/b
 ## The app
 
 The app opens straight into the show you used last. **Home** lists the shows kept in Documents/GhostShow (open one,
-or duplicate it), and starts a new one; on the show computer it also opens a show folder from anywhere, an older show
-file or a VenueMagic project, and lists shows used elsewhere on it. It's there with no show open (first start, or
+or duplicate it), starts a new one, and imports a VenueMagic project; on the show computer it also opens a show folder
+from anywhere or an older show file, and lists shows used elsewhere on it. On another device it downloads a show as a
+.zip, and a VenueMagic project or a sound chosen there is sent to the show computer. It's there with no show open (first start, or
 after File → Close Show), and File → Open… (Ctrl+O) brings it up over the open show, on any device. The **menu bar**
 has File (New, Open, Save, Save As, Rename by name on every device; the show computer's folders, Open Recent and
 Close Show), Edit, View, and Playback; below it are the transport and
@@ -66,7 +67,7 @@ Blackout. With a show open, the window has these tabs:
 Problems that need attention (patch errors, an output that keeps failing) show as **⚠** on the toolbar.
 
 A show is a **folder**: `show.json` plus one file per timeline in `timelines/`, in the same folders as the tree.
-Zip the folder to move a show to another computer.
+Zip the folder to move a show to another computer (a device downloads one zipped: File → Download Show).
 
 **Play/Pause, Stop** and **Blackout** (Ctrl+B) are always on the toolbar. Stop releases the lights back to their
 manual levels; Blackout also stops playback.

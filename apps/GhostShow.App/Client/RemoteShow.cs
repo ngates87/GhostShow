@@ -22,6 +22,7 @@ sealed class RemoteShow
     {
         Session = new ShowSession(new ShowEngine(), new FixtureProfileLibrary(builtIn), NullLogger<ShowSession>.Instance);
         Link = new RemoteLink(endpoint);
+        Files = new RemoteFiles(endpoint);
         Playback = new RemotePlayback(Link);
         AudioDevices = new AudioDeviceList((output, side) =>   // the tone plays on the show computer
         {
@@ -65,6 +66,9 @@ sealed class RemoteShow
 
     public ShowSession Session { get; }
     public RemoteLink Link { get; }
+
+    /// <summary>Files sent to and fetched from the show computer, as a paired device.</summary>
+    public RemoteFiles Files { get; }
 
     /// <summary>
     /// Done once the show computer has dealt with everything sent before it (edits, undo, inputs), and the changes

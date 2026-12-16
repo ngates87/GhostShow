@@ -64,7 +64,7 @@
             </MenuItem.Styles>
           </MenuItem>
           <MenuItem Header="Open Older Show _File (.json)…" Command="{Binding OpenOldShowCommand}" IsVisible="{Binding IsShowComputer}" />
-          <MenuItem Header="_Import VenueMagic Project…" Command="{Binding ImportVenueMagicCommand}" IsVisible="{Binding IsShowComputer}" />
+          <MenuItem Header="_Import VenueMagic Project…" Command="{Binding ImportVenueMagicCommand}" IsVisible="{Binding CanImport}" />
           <Separator />
           <MenuItem Header="_Save" InputGesture="Ctrl+S" Command="{Binding SaveCommand}" />
           <MenuItem Header="Save _As…" InputGesture="Ctrl+Shift+S" Command="{Binding SaveAsCommand}"
@@ -72,6 +72,8 @@
           <MenuItem Header="Save to Fol_der…" Command="{Binding SaveToFolderCommand}" IsVisible="{Binding IsShowComputer}"
                     ToolTip.Tip="Save the show as a folder anywhere on this computer, rather than by name in Documents/GhostShow" />
           <MenuItem Header="Renam_e…" Command="{Binding RenameCommand}" />
+          <MenuItem Header="_Download Show (.zip)" Command="{Binding DownloadShowCommand}" IsVisible="{Binding SendsFiles}"
+                    ToolTip.Tip="The show's folder, zipped, with its sounds: to keep a copy, or move it to another computer" />
           <MenuItem Header="Copy _Audio Into Show Folder" Command="{Binding CollectAudioCommand}" IsVisible="{Binding IsShowComputer}"
                     ToolTip.Tip="Copies sounds the show uses from elsewhere (another drive, Google Drive, …) into its audio folder, so the folder holds everything and plays from the local disk" />
           <Separator IsVisible="{Binding IsShowComputer}" />

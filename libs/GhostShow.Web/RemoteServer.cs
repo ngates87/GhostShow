@@ -120,6 +120,8 @@ public sealed partial class RemoteServer : IAsyncDisposable
         app.MapPost("/api/pair", (Func<HttpContext, Task<IResult>>)PairAsync);   // typed: so its result is the response
         app.Map("/api/live", LiveAsync);
         app.MapGet("/api/library", ServeLibraryAsync);
+        app.MapPost("/api/upload", UploadAsync);
+        app.MapGet("/api/show.zip", DownloadShowAsync);
         app.MapGet("/api/{**rest}", () => Results.NotFound());
         app.MapGet("/app/{**path}", ServeBrowserApp);
         app.MapGet("/{**path}", ServeFile);

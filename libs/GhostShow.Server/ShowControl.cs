@@ -13,7 +13,8 @@ namespace GhostShow.Server;
 /// <param name="blackout">The show computer's Blackout.</param>
 /// <param name="testSound">Plays a test tone on one of the show's outputs (null: Main); false if it isn't connected.</param>
 public sealed class ShowControl(ShowSession session, IPlayback playback, ShowTriggers triggers, ShowFiles files, Func<Guid?> focused,
-                                Action blackout, Func<Guid?, AudioSide, bool> testSound) : IShowControl
+                                Action blackout, Func<Guid?, AudioSide, bool> testSound,
+                                Func<string, string, bool, Task<VenueMagicImport>> importVenueMagic) : IShowControl
 {
     const string Gone = "That timeline isn't in the show any more.";
 
@@ -103,6 +104,14 @@ public sealed class ShowControl(ShowSession session, IPlayback playback, ShowTri
     public Task<string?> SaveShowAsAsync(string name) => files.SaveAsByNameAsync(name);
     public Task<string?> RenameShowAsync(string name) => files.RenameAsync(name);
     public Task<string?> DuplicateShowAsync(string name, string copyName) => files.DuplicateAsync(name, copyName);
+    public Task<(string? Error, string File)> ReceiveSoundAsync(Stream content, string fileName) => files.ReceiveSoundAsync(content, fileName);
+
+    public async Task<VenueMagicImport> ImportVenueMagicAsync(Stream content, string fileName, bool discardUnsaved)
+    {
+        var (error, project) = await files.ReceiveProjectAsync(content, fileName);
+        return error is not null ? new VenueMagicImport(error, "", []) : await importVenueMagic(project, Path.GetFileName(project), discardUnsaved);
+    }
+    public Task<(string? Error, string Name)> ZipShowAsync(string? name, string zipPath) => files.ZipAsync(name, zipPath);
 
     public string? TestSound(Guid? output, AudioSide side) =>
         testSound(output, side) ? null

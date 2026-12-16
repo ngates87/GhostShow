@@ -282,6 +282,7 @@ public sealed partial class TimelineEditorViewModel : ObservableObject
     readonly HashSet<Guid> _selection = [];
     List<(int Track, TimelineEvent Event)> _clipboard = [];
 
+    /// <param name="pickAudioFile">Asks for a sound: what a clip stores for it (see ShellViewModel.PickAudioFileAsync).</param>
     /// <param name="history">Undo and Redo: the show document's, unless they're elsewhere (in the browser build, on the show computer).</param>
     public TimelineEditorViewModel(ShowSession session, PlaybackViewModel playback, Func<Task<string?>> pickAudioFile, Action markDirty,
                                    AudioDeviceList? audioDevices = null, IEditHistory? history = null)
@@ -945,9 +946,9 @@ public sealed partial class TimelineEditorViewModel : ObservableObject
 
     async Task<AudioEvent?> NewAudioEventAsync(TimeSpan at)
     {
-        var path = await _pickAudioFile();
-        if (path is null) return null;
-        return new AudioEvent { Start = at, File = AudioPaths.ToReference(path, _session.ShowFolder) };
+        var file = await _pickAudioFile();
+        if (file is null) return null;
+        return new AudioEvent { Start = at, File = file };
     }
 
     /// <summary>Deletes the selected clips (except locked ones), or the selected handles.</summary>

@@ -23,6 +23,7 @@ namespace GhostShow.Server;
 public sealed class ShowServer
 {
     readonly ShowServices _services;
+    readonly ILogger _logger;
 
     public ShowServer(ShowServices services, ILogger logger)
     {
@@ -41,7 +42,8 @@ public sealed class ShowServer
         services.Audio.DevicesChanged += () => thread.Post(() => _ = AudioOutputs.RefreshAsync());
         Files = new ShowFiles(session, settings, paths, SaveSettingsAsync, thread);
         Control = new ShowControl(session, Playback, Triggers, Files, () => FocusedTimeline(),
-                                  () => { Blackout(); DeviceBlackout?.Invoke(); }, AudioOutputs.PlayTestSound);
+                                  () => { Blackout(); DeviceBlackout?.Invoke(); }, AudioOutputs.PlayTestSound, ImportVenueMagicAsync);
+        _logger = logger;
         Diagnostics = new LocalDiagnostics(services, () => FocusedTimeline() is { } id ? session.Project.Timelines.FirstOrDefault(t => t.Id == id) : null);
         Load = new ShowLoad(services);
 
@@ -117,6 +119,37 @@ public sealed class ShowServer
         {
             Problem?.Invoke($"Couldn't save machine settings: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// A new show from a VenueMagic project (its fixture types become custom types), unsaved until it's given a name;
+    /// from the show computer's window or a device. The show open now is treated as by <see cref="ShowFiles.ReadyToLeaveAsync"/>.
+    /// What it made, or why it couldn't (what wasn't converted is logged, and listed in the result).
+    /// </summary>
+    /// <param name="fileName">The project's file name (its name becomes the show's).</param>
+    public async Task<VenueMagicImport> ImportVenueMagicAsync(string path, string fileName, bool discardUnsaved)
+    {
+        Core.Import.ImportResult result;
+        try
+        {
+            string name = fileName.Split('.')[0];
+            result = await Task.Run(() => Core.Import.VenueMagicImporter.Import(Core.Import.VenueMagicProject.Read(path), name));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            return new VenueMagicImport($"Couldn't import {fileName}: {ex.Message}", "", []);
+        }
+        if (await Files.ReadyToLeaveAsync(discardUnsaved) is { } leaving) return new VenueMagicImport(leaving, "", []);
+        var notes = result.Notes.ToList();
+        foreach (var profile in result.Profiles)
+            if (await Library.SaveCustomAsync(profile) is { } error) notes.Add(error);
+        await Files.UseAsync(result.Project);
+        foreach (var note in notes) _logger.LogWarning("Import: {Note}", note);
+        string summary = $"Imported {fileName}: {result.Project.Fixtures.Count} fixtures, {result.Profiles.Count} fixture types, "
+                         + $"{result.Project.Timelines.Count} timelines"
+                         + (notes.Count > 0 ? $"; {notes.Count} notes on what wasn't converted (Diagnostics → recent events)" : "")
+                         + ". Save (Ctrl+S) gives it a name.";
+        return new VenueMagicImport(null, summary, notes);
     }
 
     async Task AfterShowReplacedAsync()

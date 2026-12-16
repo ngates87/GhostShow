@@ -52,6 +52,42 @@ public sealed partial class RemoteServerTests : IAsyncLifetime
         public IReadOnlyList<SavedShow> SavedShows() =>
             [new("Haunt 2026", new DateTime(2026, 12, 14, 21, 30, 0, DateTimeKind.Utc), true), new("Test show", new DateTime(2026, 10, 1, 9, 0, 0, DateTimeKind.Utc), false)];
         public Task<string?> DuplicateShowAsync(string name, string copyName) => Task.FromResult(Did($"duplicate {name} {copyName}"));
+
+        /// <summary>What was sent from a device: each file's name and contents.</summary>
+        public readonly List<(string Name, byte[] Content)> Received = [];
+        public string? Refuse;
+
+        public async Task<(string? Error, string File)> ReceiveSoundAsync(Stream content, string fileName)
+        {
+            Received.Add((fileName, await Read(content)));
+            return Refuse is { } refused ? (refused, "") : (null, $"audio/{fileName}");
+        }
+
+        public async Task<VenueMagicImport> ImportVenueMagicAsync(Stream content, string fileName, bool discardUnsaved)
+        {
+            Received.Add((fileName, await Read(content)));
+            Did($"import {fileName} {discardUnsaved}");
+            return Refuse is { } refused ? new VenueMagicImport(refused, "", []) : new VenueMagicImport(null, "Imported 3 fixtures.", []);
+        }
+
+        public async Task<(string? Error, string Name)> ZipShowAsync(string? name, string zipPath)
+        {
+            Did($"zip {name}");
+            if (Refuse is { } refused) return (refused, "");
+            using (var zip = System.IO.Compression.ZipFile.Open(zipPath, System.IO.Compression.ZipArchiveMode.Create))
+            {
+                await using var entry = new StreamWriter(zip.CreateEntry($"{name ?? "Open show"}/show.json").Open());
+                await entry.WriteAsync("{}");
+            }
+            return (null, name ?? "Open show");
+        }
+
+        static async Task<byte[]> Read(Stream content)
+        {
+            using var copy = new MemoryStream();
+            await content.CopyToAsync(copy);
+            return copy.ToArray();
+        }
         public Task<string?> NewShowAsync(bool discardUnsaved) => Task.FromResult(Did($"new {discardUnsaved}"));
         public Task<string?> OpenShowAsync(string name, bool discardUnsaved) => Task.FromResult(Did($"openShow {name} {discardUnsaved}"));
         public Task<string?> SaveShowAsAsync(string name) => Task.FromResult(Did($"saveAs {name}"));
@@ -901,6 +937,94 @@ public sealed partial class RemoteServerTests : IAsyncLifetime
 
         Assert.False(result["ok"]!.GetValue<bool>());
         Assert.Empty(_host.Commands.Calls);
+    }
+
+    // ---- files from and to a device (step 8 part 3) ----
+
+    async Task<JsonObject> UploadAsync(string token, string kind, string name, byte[] content, string extra = "")
+    {
+        var response = await _http.PostAsync($"api/upload?token={token}&kind={kind}&name={Uri.EscapeDataString(name)}{extra}", new ByteArrayContent(content),
+                                             TestContext.Current.CancellationToken);
+        return (await response.Content.ReadFromJsonAsync<JsonObject>(TestContext.Current.CancellationToken))!;
+    }
+
+    [Fact]
+    public async Task A_sound_sent_from_a_device_reaches_the_show_computer_and_what_a_clip_stores_comes_back()
+    {
+        string token = await PairAsync();
+
+        var answer = await UploadAsync(token, "sound", "scream.wav", [1, 2, 3]);
+
+        Assert.Equal("audio/scream.wav", answer["file"]!.GetValue<string>());
+        var (name, content) = Assert.Single(_host.Commands.Received);
+        Assert.Equal("scream.wav", name);
+        Assert.Equal([1, 2, 3], content);
+    }
+
+    [Fact]
+    public async Task What_the_show_computer_refuses_comes_back_as_the_error()
+    {
+        string token = await PairAsync();
+        _host.Commands.Refuse = "GhostShow plays WAV and MP3 sounds.";
+
+        var answer = await UploadAsync(token, "sound", "notes.txt", [1]);
+
+        Assert.Equal("GhostShow plays WAV and MP3 sounds.", answer["error"]!.GetValue<string>());
+        Assert.Null(answer["file"]);
+    }
+
+    [Fact]
+    public async Task A_VenueMagic_project_sent_from_a_device_is_imported_once_losing_the_show_is_agreed()
+    {
+        string token = await PairAsync();
+
+        var answer = await UploadAsync(token, "venueMagic", "Haunt 2024.vmp", [7], "&discardUnsaved=true");
+
+        Assert.Equal("Imported 3 fixtures.", answer["summary"]!.GetValue<string>());
+        Assert.Equal(["import Haunt 2024.vmp True"], _host.Commands.Calls);
+    }
+
+    [Theory]
+    [InlineData("operator", 403)]
+    [InlineData(null, 401)]
+    public async Task Only_an_editor_can_send_files_or_take_a_show(string? role, int status)
+    {
+        string token = role is null ? "not-a-token" : await PairAsync(role: role);
+
+        var upload = await _http.PostAsync($"api/upload?token={token}&kind=sound&name=a.wav", new ByteArrayContent([1]), TestContext.Current.CancellationToken);
+        var download = await _http.GetAsync($"api/show.zip?token={token}", TestContext.Current.CancellationToken);
+
+        Assert.Equal(status, (int)upload.StatusCode);
+        Assert.Equal(status, (int)download.StatusCode);
+        Assert.Empty(_host.Commands.Received);
+        Assert.Empty(_host.Commands.Calls);
+    }
+
+    [Fact]
+    public async Task A_show_comes_out_as_a_zip_named_after_it()
+    {
+        string token = await PairAsync();
+
+        var response = await _http.GetAsync($"api/show.zip?token={token}&name=Scares", TestContext.Current.CancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        Assert.Equal("application/zip", response.Content.Headers.ContentType!.MediaType);
+        Assert.Equal("Scares.zip", response.Content.Headers.ContentDisposition!.FileNameStar);
+        using var zip = new System.IO.Compression.ZipArchive(await response.Content.ReadAsStreamAsync(TestContext.Current.CancellationToken));
+        Assert.Equal(["Scares/show.json"], zip.Entries.Select(e => e.FullName));
+        Assert.Equal(["zip Scares"], _host.Commands.Calls);
+    }
+
+    [Fact]
+    public async Task A_show_that_can_t_be_zipped_says_why()
+    {
+        string token = await PairAsync();
+        _host.Commands.Refuse = "This show hasn't been saved yet: File → Save gives it a name first.";
+
+        var response = await _http.GetAsync($"api/show.zip?token={token}", TestContext.Current.CancellationToken);
+
+        Assert.Equal(409, (int)response.StatusCode);
+        Assert.Equal(_host.Commands.Refuse, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
     [Theory]

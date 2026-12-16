@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -69,11 +70,16 @@ public partial class ConnectedShellViewModel : ShellViewModel
     /// <summary>Edits reach the server as edits, and it marks the show unsaved itself (the status says so).</summary>
     protected override void MarkDirty() { }
 
-    /// <summary>Sounds are chosen on the show computer for now (uploading one is planned: docs/plan-remote.md, step 8).</summary>
-    protected override Task<string?> PickAudioFileAsync()
+    /// <summary>A sound chosen on this device is sent to the show computer, which keeps it with the show's sounds.</summary>
+    protected override async Task<string?> PickAudioFileAsync()
     {
-        ShowNotice("Sounds are added on the show computer for now.");
-        return Task.FromResult<string?>(null);
+        if (!SendsFiles || PickFile is not { } pick)
+        {
+            ShowNotice("Sounds are added on the show computer.");
+            return null;
+        }
+        if (await pick("Choose a sound", [SoundFiles]) is not { } file) return null;
+        return (await SendAsync("sound", file))?["file"]?.GetValue<string>();
     }
 
     public InputsViewModel Inputs { get; }
@@ -307,6 +313,99 @@ public partial class ConnectedShellViewModel : ShellViewModel
     /// <summary>Another show was opened, or a new one started, from here: the editor on it.</summary>
     protected virtual void OnShowReplaced() => ShowEditor();
 
+    // ---- files to and from the show computer, as a device (its window has its folders instead) ----
+
+    /// <summary>Sounds, as the pickers offer them (a browser's picker goes by the MIME types).</summary>
+    private protected static readonly FilePickerFileType SoundFiles = new("Sounds (WAV, MP3)")
+    {
+        Patterns = ["*.wav", "*.mp3", "*.WAV", "*.MP3"],
+        MimeTypes = ["audio/wav", "audio/x-wav", "audio/mpeg"],
+    };
+
+    private protected static readonly FilePickerFileType VenueMagicProject = new("VenueMagic project (.vmp)")
+    {
+        Patterns = ["*.vmp", "*.vmp.bak"],
+        MimeTypes = ["application/octet-stream"],
+    };
+
+    /// <summary>A browser can't send a folder: a VenueMagic project's folder, zipped, brings its timelines along.</summary>
+    static readonly FilePickerFileType ZippedProjectFolder = new("VenueMagic project folder, zipped (.zip)")
+    {
+        Patterns = ["*.zip"],
+        MimeTypes = ["application/zip", "application/x-zip-compressed"],
+    };
+
+    /// <summary>Picks a file on this device to send (a title, and the kinds of file offered): null if none was. Null: it can't.</summary>
+    public Func<string, IReadOnlyList<FilePickerFileType>, Task<PickedFile?>>? PickFile { get; set; }
+
+    /// <summary>Opens an address on this device, to download a show's zip: whether it did. Null: it can't.</summary>
+    public Func<Uri, Task<bool>>? OpenAddress { get; set; }
+
+    /// <summary>The device's own picker and launcher (a page's: its view has them), for files to and from the show computer.</summary>
+    public void UseDeviceFiles(IStorageProvider picker, ILauncher launcher)
+    {
+        PickFile = async (title, types) =>
+        {
+            var files = await picker.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title, FileTypeFilter = types });
+            return files is [var file] ? new PickedFile(file.Name, file.OpenReadAsync, file) : null;
+        };
+        OpenAddress = launcher.LaunchUriAsync;
+    }
+
+    /// <summary>A device on the network (the window's own connection has no address to send files to).</summary>
+    public override bool SendsFiles => Connection.Files.IsAvailable;
+
+    /// <summary>
+    /// File → Import VenueMagic Project…, on a device: the project (or its folder, zipped) is sent to the show computer,
+    /// which imports it as the open show.
+    /// </summary>
+    protected override async Task ImportVenueMagic()
+    {
+        if (!SendsFiles || PickFile is not { } pick) return;
+        if (await ReadyToLeaveAsync("importing a VenueMagic project") is not { } discard) return;
+        if (await pick("Choose a VenueMagic project (.vmp), or its folder zipped (.zip)", [VenueMagicProject, ZippedProjectFolder]) is not { } file) return;
+        if (await SendAsync("venueMagic", file, discard ? "&discardUnsaved=true" : "") is not { } answer) return;
+        OnShowReplaced();
+        StatusMessage = answer["summary"]?.GetValue<string>() ?? "";
+    }
+
+    /// <summary>
+    /// File → Download Show (.zip), and Home's Download: the show's folder, zipped by the show computer (saved first),
+    /// downloaded by the browser. A show never saved is named first.
+    /// </summary>
+    protected override async Task DownloadShow(LibraryShowRow? row)
+    {
+        if (!SendsFiles || OpenAddress is not { } open) return;
+        if (row is null && NeedsFirstSave && !await SaveFirstAsync()) return;
+        string name = row?.Name ?? ShowName;
+        if (await open(Connection.Files.ZipAddress(row?.Name))) ShowNotice($"Downloading {name}.zip…");
+        else ReportError($"Couldn't download {name}: the browser didn't open the download (a pop-up blocker?).");
+    }
+
+    /// <summary>Sends a picked file to the show computer, saying so meanwhile: its answer, or null (the problem said).</summary>
+    async Task<JsonObject?> SendAsync(string kind, PickedFile file, string query = "")
+    {
+        using var _ = file.Owner;
+        StatusMessage = $"Sending {file.Name} to the show computer…";
+        try
+        {
+            await using var content = await file.OpenReadAsync();
+            var (error, answer) = await Connection.Files.SendAsync(kind, file.Name, content, query);
+            if (error is not null)
+            {
+                ReportError(error);
+                return null;
+            }
+            StatusMessage = "";
+            return answer;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            ReportError($"Couldn't read {file.Name}: {e.Message}");
+            return null;
+        }
+    }
+
     /// <summary>A message in the status bar, for a few seconds.</summary>
     public void ShowNotice(string text)
     {
@@ -318,6 +417,10 @@ public partial class ConnectedShellViewModel : ShellViewModel
         }, TimeSpan.FromSeconds(6));
     }
 }
+
+/// <summary>A file picked on a device: its name, and its contents to read.</summary>
+/// <param name="Owner">What holds the file open, if anything: let go once it's been read.</param>
+public sealed record PickedFile(string Name, Func<Task<Stream>> OpenReadAsync, IDisposable? Owner = null);
 
 /// <summary>The right of the status bar: whether the show is saved, who this is paired as, and the show computer's load.</summary>
 public sealed partial class ConnectionStatusViewModel : ObservableObject

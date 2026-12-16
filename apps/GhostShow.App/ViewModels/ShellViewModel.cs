@@ -81,7 +81,11 @@ public abstract partial class ShellViewModel : ObservableObject
     /// <summary>Stops playback and sets every manual level to 0.</summary>
     protected abstract void BlackoutShow();
 
-    /// <summary>Asks for a sound file: its path on the show computer, or null if none was chosen.</summary>
+    /// <summary>
+    /// Asks for a sound file: what a clip stores to play it (relative to the show's folder when it's inside it, see
+    /// AudioPaths; made where the folder is known, since the screens' copy of the show doesn't know it), or null if
+    /// none was chosen.
+    /// </summary>
     protected abstract Task<string?> PickAudioFileAsync();
 
     /// <summary>
@@ -118,9 +122,26 @@ public abstract partial class ShellViewModel : ObservableObject
     /// <summary>Gives the show another name (its folder is renamed).</summary>
     [RelayCommand] protected virtual Task Rename() => Task.CompletedTask;
 
+    /// <summary>
+    /// A new show from a VenueMagic project: on the show computer, from its disk; on a device, sent from the device
+    /// (<see cref="SendsFiles"/>).
+    /// </summary>
+    [RelayCommand] protected virtual Task ImportVenueMagic() => Task.CompletedTask;
+
+    /// <summary>
+    /// Files go between here and the show computer: this is a device on the network, which sends it sounds and
+    /// projects and downloads its shows. The show computer has its folders instead; the window has neither.
+    /// </summary>
+    public virtual bool SendsFiles => false;
+
+    /// <summary>Import VenueMagic is offered: on the show computer, and on a device that can send it the project.</summary>
+    public bool CanImport => IsShowComputer || SendsFiles;
+
+    /// <summary>A device's: downloads a show from the show computer as a .zip of its folder (the open one: null).</summary>
+    [RelayCommand] protected virtual Task DownloadShow(LibraryShowRow? row) => Task.CompletedTask;
+
     // The show computer's own (shown only there; see IsShowComputer).
     [RelayCommand] protected virtual Task SaveToFolder() => Task.CompletedTask;
-    [RelayCommand] protected virtual Task ImportVenueMagic() => Task.CompletedTask;
     [RelayCommand] protected virtual Task OpenFolder() => Task.CompletedTask;
     [RelayCommand] protected virtual Task OpenRecent(RecentShowRow? row) => Task.CompletedTask;
     [RelayCommand] protected virtual Task ForgetRecent(RecentShowRow? row) => Task.CompletedTask;

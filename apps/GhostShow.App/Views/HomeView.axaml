@@ -41,10 +41,10 @@
               <TextBlock Text="A single .json from earlier versions" Opacity="0.7" FontSize="12" />
             </StackPanel>
           </Button>
-          <Button Command="{Binding ImportVenueMagicCommand}" Margin="0,0,10,10" Padding="16,10" MinWidth="200" IsVisible="{Binding IsShowComputer}">
+          <Button Command="{Binding ImportVenueMagicCommand}" Margin="0,0,10,10" Padding="16,10" MinWidth="200" IsVisible="{Binding CanImport}">
             <StackPanel Spacing="2">
               <TextBlock Text="Import VenueMagic project…" FontWeight="SemiBold" />
-              <TextBlock Text="A new show from its patch (.vmp)" Opacity="0.7" FontSize="12" />
+              <TextBlock Text="A new show from its patch (.vmp, or its folder zipped)" Opacity="0.7" FontSize="12" />
             </StackPanel>
           </Button>
         </WrapPanel>
@@ -60,6 +60,10 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:LibraryShowRow">
               <DockPanel Margin="0,0,0,6">
+                <Button DockPanel.Dock="Right" Content="Download" Padding="10,4" Margin="6,0,0,0" VerticalAlignment="Center"
+                        IsVisible="{Binding $parent[UserControl].((vm:ConnectedShellViewModel)DataContext).SendsFiles}"
+                        ToolTip.Tip="Download this show's folder as a .zip, with its sounds"
+                        Command="{Binding $parent[UserControl].((vm:ConnectedShellViewModel)DataContext).DownloadShowCommand}" CommandParameter="{Binding}" />
                 <Button DockPanel.Dock="Right" Content="Duplicate…" Padding="10,4" Margin="6,0,0,0" VerticalAlignment="Center"
                         ToolTip.Tip="Make a copy of this show, under another name"
                         Command="{Binding $parent[UserControl].((vm:ConnectedShellViewModel)DataContext).DuplicateShowCommand}" CommandParameter="{Binding}" />

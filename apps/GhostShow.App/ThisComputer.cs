@@ -1,4 +1,5 @@
 using GhostShow.Core.Inputs;
+using GhostShow.Core.Playback;
 using GhostShow.Core.Storage;
 
 namespace GhostShow.App;
@@ -99,10 +100,10 @@ public sealed record ShowFilesState(string Name, string File, bool IsDirty, bool
 
     /// <summary>The shows folder, which Home lists as the library (empty: not known).</summary>
     public string ShowsFolder { get; init; } = "";
-}
 
-/// <summary>What importing a VenueMagic project did: null <see cref="Error"/> if it did, with what it made and what it couldn't convert.</summary>
-public sealed record VenueMagicImport(string? Error, string Summary, IReadOnlyList<string> Notes);
+    /// <summary>The open show's folder, which sounds inside it are named relative to (null: it has none yet).</summary>
+    public string? Folder { get; init; }
+}
 
 /// <summary>Remote Access as it stands: whether devices can connect, how, and the devices paired.</summary>
 /// <param name="Port">The port it's on, or will be on when switched on.</param>

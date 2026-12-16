@@ -1,5 +1,5 @@
 using Avalonia.Threading;
-using GhostShow.Core.Import;
+using GhostShow.Core.Playback;
 using GhostShow.Core.Inputs;
 using GhostShow.Core.Storage;
 using GhostShow.Server;
@@ -122,7 +122,7 @@ sealed class LocalThisComputer : IThisComputer, IDisposable
     void FilesNow()
     {
         var files = _server.Files;
-        var state = new ShowFilesState(files.ShowName, files.ShowFile, files.IsDirty, files.NeedsFirstSave, files.RecentShows) { ShowsFolder = files.ShowsFolder };
+        var state = new ShowFilesState(files.ShowName, files.ShowFile, files.IsDirty, files.NeedsFirstSave, files.RecentShows) { ShowsFolder = files.ShowsFolder, Folder = files.Folder };
         Ui(() =>
         {
             Files = state;
@@ -158,33 +158,9 @@ sealed class LocalThisComputer : IThisComputer, IDisposable
 
     public Task ForgetRecentAsync(string path) => OnShow(() => _server.Files.ForgetRecentAsync(path));
 
-    public Task<VenueMagicImport> ImportVenueMagicAsync(string path) => OnShow(async () =>
-    {
-        ImportResult result;
-        try
-        {
-            string name = Path.GetFileName(path).Split('.')[0];
-            result = await Task.Run(() => VenueMagicImporter.Import(VenueMagicProject.Read(path), name));
-        }
-        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException)
-        {
-            return new VenueMagicImport($"Couldn't import {Path.GetFileName(path)}: {ex.Message}", "", []);
-        }
-        if (await _server.Files.ReadyToLeaveAsync(discardUnsaved: true) is { } leaving) return new VenueMagicImport(leaving, "", []);
-        foreach (var profile in result.Profiles)
-            if (await _server.Library.SaveCustomAsync(profile) is { } error) Ui(() => Problem?.Invoke(error));
-        await Replacing(async () =>
-        {
-            await _server.Files.UseAsync(result.Project);
-            return true;
-        });
-        foreach (var note in result.Notes) _logger.LogWarning("Import: {Note}", note);
-        string summary = $"Imported {Path.GetFileName(path)}: {result.Project.Fixtures.Count} fixtures, {result.Profiles.Count} fixture types, "
-                         + $"{result.Project.Timelines.Count} timelines"
-                         + (result.Notes.Count > 0 ? $"; {result.Notes.Count} notes on what wasn't converted (Diagnostics → recent events)" : "")
-                         + ". Save (Ctrl+S) gives it a name.";
-        return new VenueMagicImport(null, summary, result.Notes);
-    });
+    /// <summary>The server's import (whether to lose a show never saved has been asked already, over the window's page).</summary>
+    public Task<VenueMagicImport> ImportVenueMagicAsync(string path) =>
+        OnShow(() => Replacing(() => _server.ImportVenueMagicAsync(path, Path.GetFileName(path), discardUnsaved: true)));
 
     // ---- the keyboard ----
 

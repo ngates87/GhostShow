@@ -453,8 +453,7 @@ public sealed partial class EventPropertiesViewModel : ObservableObject
     [RelayCommand]
     async Task ChooseFile()
     {
-        if (!IsAudio || await _pickAudioFile() is not { } path) return;
-        var reference = AudioPaths.ToReference(path, _session.ShowFolder);
+        if (!IsAudio || await _pickAudioFile() is not { } reference) return;
         Change("Change audio file", Audio.File, reference, v => Audio.File = v, "file");
     }
 
