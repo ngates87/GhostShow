@@ -87,6 +87,18 @@ screens' own rebuild isn't included (it's what opening a show costs today). Maki
 takes 27-56 ms warm. The first connection pays once for loading and compiling the code. The occasional ~360 ms
 maximum on arrival is one of five runs, not yet explained; it didn't repeat in the edits.
 
+**The real window, before and after (2026-12-15).** The UI load test (`GHOSTSHOW_UI_LOAD_TEST=timeline`, Release,
+.NET 11.0.1, Windows 11, 12 logical processors) on an empty settings folder (`GHOSTSHOW_CONFIG_DIR`, so universe 1 was
+the simulator), once with the window on the server directly and once over its connection, 100 s each:
+
+| Window | First 30 s (starting): p95 / max | Steady, last 60 s: p50 / p95 / max |
+|---|---|---|
+| On the server directly | 82.1 / 899 ms | 0.0 / 0.2 / 89.9 ms |
+| Over its connection | 41.3 / 1,166 ms | 0.0 / 0.2 / 5.0 ms |
+
+Working over the connection costs the UI thread nothing measurable while playing and editing every 2 s: each edit's
+round trip happens off it. The long waits are start-up (loading the show, the first connection's warm-up).
+
 ## Soak tests
 
 `ghostshow soak --minutes 30 [--opendmx /dev/ttyUSB0 --dark]`. Full reports, with per-minute rows:
@@ -244,4 +256,5 @@ edit, a scroll or a zoom, not as the playhead moves. Not measured with the real 
     GHOSTSHOW_UI_LOAD_TEST=timeline dotnet run -c Release --project apps/GhostShow.App              # replaces the open show
 
 The UI load tests use this computer's output assignments. To keep real fixtures out of it, point the app at an
-empty settings folder first (Linux: `XDG_CONFIG_HOME=/tmp/gs-test`), which leaves every universe on the simulator.
+empty settings folder first (`GHOSTSHOW_CONFIG_DIR=<an empty folder>`, any OS), which leaves every universe on the
+simulator and runs as a GhostShow of its own, beside the real one.

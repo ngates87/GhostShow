@@ -3,12 +3,20 @@ namespace GhostShow.Core.Storage;
 /// <summary>Where GhostShow keeps per-machine files. Overridable so tests and portable installs can use other folders.</summary>
 public sealed record AppPaths(string ConfigDirectory)
 {
-    /// <summary>Linux: ~/.config/GhostShow. Windows: %APPDATA%\GhostShow. macOS: ~/Library/Application Support/GhostShow.</summary>
+    /// <summary>
+    /// Linux: ~/.config/GhostShow. Windows: %APPDATA%\GhostShow. macOS: ~/Library/Application Support/GhostShow.
+    /// GHOSTSHOW_CONFIG_DIR puts everything in that folder instead, shows included: a run that mustn't touch this
+    /// computer's adapters, ports or shows (a load test, say) points it at an empty one, and every universe is simulated.
+    /// </summary>
     public static AppPaths Default { get; } =
-        new(Path.Combine(FolderPath(Environment.SpecialFolder.ApplicationData), "GhostShow"))
-        {
-            ShowsDirectory = Path.Combine(FolderPath(Environment.SpecialFolder.MyDocuments), "GhostShow"),
-        };
+        Environment.GetEnvironmentVariable(ConfigDirectoryVariable) is { Length: > 0 } custom
+            ? new(Path.GetFullPath(custom))
+            : new(Path.Combine(FolderPath(Environment.SpecialFolder.ApplicationData), "GhostShow"))
+            {
+                ShowsDirectory = Path.Combine(FolderPath(Environment.SpecialFolder.MyDocuments), "GhostShow"),
+            };
+
+    public const string ConfigDirectoryVariable = "GHOSTSHOW_CONFIG_DIR";
 
     /// <summary>
     /// Where a show named from a device is saved, one folder per show: Documents/GhostShow on a real install. A device

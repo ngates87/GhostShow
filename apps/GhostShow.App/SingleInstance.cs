@@ -34,9 +34,19 @@ public sealed class SingleInstance : IDisposable
     public event Action? ShowRequested;
 
     /// <summary>
-    /// The name both copies agree on. Per user, because Windows pipe names are shared by everyone on the computer.
+    /// The name both copies agree on. Per user, because Windows pipe names are shared by everyone on the computer; and
+    /// per settings folder, so a copy run on other settings (GHOSTSHOW_CONFIG_DIR) is a GhostShow of its own.
     /// </summary>
-    public static string DefaultName => $"GhostShow-{Environment.UserName}";
+    public static string DefaultName => GhostShow.Core.Storage.AppPaths.Default.ConfigDirectory == DefaultConfigDirectory
+        ? $"GhostShow-{Environment.UserName}"
+        : $"GhostShow-{Environment.UserName}-{StableId(GhostShow.Core.Storage.AppPaths.Default.ConfigDirectory)}";
+
+    /// <summary>The same in every process (string.GetHashCode isn't: it's randomised per process).</summary>
+    static string StableId(string path) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(path.ToUpperInvariant())))[..12];
+
+    static string DefaultConfigDirectory =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify), "GhostShow");
 
     /// <summary>
     /// Takes the lock if no other copy holds it, and starts listening for later copies. Returns null if another copy is running.

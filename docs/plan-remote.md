@@ -390,9 +390,10 @@ Small steps; each one leaves the app working.
            clicks, drags and keys wait for it themselves.
       6. **The switch flipped (2026-12-13):** the window works the show over its connection by default (the app and
          the UI tests); `GHOSTSHOW_WINDOW=direct` brings back the direct path until step 7 deletes it. All 306 UI
-         tests pass both ways. Still to do: the UI load test before and after (see
-         [Performance checks](#performance-checks)), on the real window. It starts with this computer's settings (its
-         DMX outputs, and its ASIO driver if one is chosen), so it waits for someone at the show computer.
+         tests pass both ways. The UI load test before and after, on the real window (2026-12-15, on an empty
+         settings folder so no real adapter was used): steady p95 0.2 ms both ways, and the longest wait once started
+         was shorter over the connection (5 ms against 90 ms). See
+         [performance.md](performance.md#working-the-show-over-the-connection).
 6. **Move the other screens, one at a time** (proposed 2026-11-07 to be done through one shared main view, ahead of
    steps 4 and 5: [plan-shared-view.md](plan-shared-view.md)):
    - Audio, with its settings as commands to the show computer;
@@ -402,6 +403,28 @@ Small steps; each one leaves the app working.
 7. **Run the server on its own:** autostart and packaging (the Windows installer already serves `/app/` with no setup,
    from the desktop app). One place in the server builds it (`ShowServer`, step 5 part 4.1), and it runs on its own
    show thread (`DedicatedShowThread`). Then delete the old direct path and what's left of `ShellView.cs`.
+   Planned 2026-12-15 as parts, each committed alone with every UI test passing:
+   1. **The direct path deleted.** The window always works the show over its connection; `GHOSTSHOW_WINDOW` and the
+      UI tests' direct mode go.
+   2. **One main view model for every device.** What the browser's page and the window both do with the connection
+      (the show arriving with the open tabs kept, the status's warnings, saved state and load, who it's paired as,
+      notices) is one shared `ConnectedShellViewModel`. The browser keeps only what a page does: its title, `?open=`,
+      Ctrl+S. `BrowserShellViewModel` and most of `ShellView.cs` go.
+   3. **This computer's own things over its connection.** The window stops reaching into the server: what only the
+      show computer's window may do is a command accepted only on its own connection (its keys, opening and saving by
+      folder, importing a VenueMagic project, closing the show, Remote Access, its panel widths). Afterwards
+      `MainViewModel` has no `ShowServer`, only its connection, so the window could be a separate program.
+   4. **The server on its own thread.** `ShowHost` (GhostShow.Server) builds the services on a `DedicatedShowThread`
+      and ticks itself (`ServerTick.Start`); the UI thread only draws. The UI load test before and after.
+   5. **The server without a window.** Closing the window leaves the show running, with a tray icon: Open GhostShow
+      brings a window back (as starting it again does), Quit stops the show after the close warning. A screen that
+      crashes closes its window, not the show. `ghostshow-app --background` starts with only the tray icon, and
+      `ghostshow serve` runs the server with no UI at all (a show computer with no screen, on Linux say).
+   6. **Starting at login,** from a setting on this computer and from the installer: the tray icon only, so the show
+      (and Remote Access, if it's on) is there without anyone opening GhostShow.
+
+   One program rather than two: the window and the server share a process, the window over its in-memory connection.
+   A real port or a pipe waits until a window as a program of its own is wanted; after part 3 it's a small change.
 8. **Browser polish:**
    - A symbol font (▾ and ⚙ show as boxes).
    - Checking which keyboard shortcuts the browser takes first (Ctrl+W can't be taken back), and whether plain `http://`
