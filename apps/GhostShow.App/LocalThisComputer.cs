@@ -24,9 +24,10 @@ sealed class LocalThisComputer : IThisComputer, IDisposable
     volatile HashSet<int> _adapters = [];   // universes with a real adapter, replaced whole
     bool _closed;   // the window has closed: nothing more is handed to it (UI thread)
 
-    public LocalThisComputer(ShowServer server, ILogger logger)
+    public LocalThisComputer(ShowServer server, ILogger logger, StartAtLogin? startAtLogin = null)
     {
         _server = server;
+        StartAtLogin = startAtLogin;
         _thread = server.Services.Thread;
         _logger = logger;
         // Only a window writes them (when a panel is dragged), and the last one has closed: safe to read here.
@@ -234,6 +235,8 @@ sealed class LocalThisComputer : IThisComputer, IDisposable
     };
 
     public bool HasAdapter(int universe) => _adapters.Contains(universe);
+
+    public StartAtLogin? StartAtLogin { get; }
 
     void AdaptersNow() =>
         _adapters = [.. _server.Services.Settings.Outputs.Where(o => o.Device is not SimulatorDeviceConfig).Select(o => o.Universe)];

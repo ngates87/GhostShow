@@ -43,6 +43,7 @@ public partial class MainWindow : Window
     /// <summary>View → Remote Access… (or the menu bar's indicator): one window, brought to the front if it's open.</summary>
     void ShowRemoteAccess(MainViewModel viewModel)
     {
+        viewModel.Remote.RefreshStartAtLogin();   // the tray icon may have changed it
         if (_remote is { } open)
         {
             open.Activate();

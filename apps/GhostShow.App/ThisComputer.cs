@@ -80,6 +80,9 @@ public interface IThisComputer
 
     /// <summary>Whether this universe has a real adapter here (not the simulator), for the setup guide.</summary>
     bool HasAdapter(int universe);
+
+    /// <summary>Whether GhostShow starts when this person logs in, with only its tray icon; null where it isn't offered.</summary>
+    StartAtLogin? StartAtLogin { get; }
 }
 
 /// <summary>The open show's files, as the show computer has them.</summary>

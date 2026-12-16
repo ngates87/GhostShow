@@ -15,10 +15,11 @@ namespace GhostShow.App;
 /// </summary>
 public sealed class WindowHost : IDisposable
 {
-    public WindowHost(ShowHost show, IStorageProvider storage, ISaveChangesPrompt savePrompt, ILogger logger)
+    /// <param name="startAtLogin">Whether GhostShow starts at login, where that's offered (Remote Access shows it).</param>
+    public WindowHost(ShowHost show, IStorageProvider storage, ISaveChangesPrompt savePrompt, ILogger logger, StartAtLogin? startAtLogin = null)
     {
         Show = show;
-        ThisComputer = new LocalThisComputer(Server, logger);
+        ThisComputer = new LocalThisComputer(Server, logger, startAtLogin);
         var connection = new RemoteShow(WindowConnection.To(Server.Remote), FixtureProfileLoader.LoadBuiltIn());
         // The transport (Space, the show's buttons) works the timeline open in the window's editor, which it says it shows.
         Server.FocusedTimeline = () => Server.Remote.Server.WatchedByThisComputer;

@@ -26,6 +26,14 @@
         </DockPanel>
       </Border>
 
+      <!-- So devices can reach the show without anyone opening GhostShow here. -->
+      <StackPanel Spacing="2" IsVisible="{Binding CanStartAtLogin}">
+        <CheckBox IsChecked="{Binding StartsAtLogin}" Content="Start GhostShow when I log in to this computer"
+                  ToolTip.Tip="It starts with only its icon in the tray: the show, and Remote Access if it's on, are there without opening the window" />
+        <TextBlock Text="{Binding StartAtLoginProblem}" TextWrapping="Wrap" Classes="fault"
+                   IsVisible="{Binding StartAtLoginProblem, Converter={x:Static ObjectConverters.IsNotNull}}" />
+      </StackPanel>
+
       <!-- On: where to go, and the PIN -->
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20" IsVisible="{Binding IsOn}">
         <StackPanel Spacing="12">

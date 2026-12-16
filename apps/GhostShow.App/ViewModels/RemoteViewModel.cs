@@ -68,6 +68,30 @@ public sealed partial class RemoteViewModel : ObservableObject
     [RelayCommand]
     void NewPin() => _thisComputer.NewPin();
 
+    /// <summary>Whether starting at login is offered here (Windows and Linux, for this computer's own GhostShow).</summary>
+    public bool CanStartAtLogin => _thisComputer.StartAtLogin is not null;
+
+    /// <summary>
+    /// GhostShow starts when this person logs in, with only its tray icon, so devices can reach the show without anyone
+    /// opening it. The same as the installer's choice, and the tray icon's.
+    /// </summary>
+    public bool StartsAtLogin
+    {
+        get => _thisComputer.StartAtLogin?.IsOn == true;
+        set
+        {
+            if (_thisComputer.StartAtLogin is { } start && !start.Set(value))
+                StartAtLoginProblem = "Windows didn't let GhostShow change that. Try again, or use the installer's option.";
+            OnPropertyChanged();
+        }
+    }
+
+    [ObservableProperty]
+    public partial string? StartAtLoginProblem { get; private set; }
+
+    /// <summary>Reads again whether it starts at login (the tray icon may have changed it).</summary>
+    public void RefreshStartAtLogin() => OnPropertyChanged(nameof(StartsAtLogin));
+
     internal void Remove(RemoteDeviceRow row) => _thisComputer.RemoveDevice(row.Id);
 
     internal void SetRole(RemoteDeviceRow row, RemoteRole role) => _thisComputer.SetRole(row.Id, role);

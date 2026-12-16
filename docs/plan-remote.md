@@ -449,8 +449,14 @@ Small steps; each one leaves the app working.
       `--background` starts with no window, starting it again opens one, closing that leaves it running, and starting
       again opens a new one. Not tried: clicking the tray icon's menu, and starting GhostShow while `serve` runs (it
       asks `serve` for a window, which can only log that it has none).
-   6. **Starting at login,** from a setting on this computer and from the installer: the tray icon only, so the show
-      (and Remote Access, if it's on) is there without anyone opening GhostShow.
+   6. **Starting at login (done 2026-12-16),** from a setting on this computer and from the installer: the tray icon
+      only, so the show (and Remote Access, if it's on) is there without anyone opening GhostShow. Kept where the
+      system looks rather than in GhostShow's settings (`StartAtLogin`): on Windows the user's Run key, value
+      `GhostShow`, `"…\ghostshow-app.exe" --background`; on Linux an XDG autostart entry; not offered on macOS or for
+      a copy on other settings. The app shows it in Remote Access and on the tray icon (Start When I Log In); the
+      installer's finish page has it as a checkbox (ticked when it's already on, so an upgrade keeps it), `/STARTATLOGIN`
+      for a silent install, and uninstalling removes it. The installer script compiles (NSIS, with stand-in files);
+      the installer itself wasn't built or run here, and nothing was registered on this computer.
 
    One program rather than two: the window and the server share a process, the window over its in-memory connection.
    A real port or a pipe waits until a window as a program of its own is wanted; after part 3 it's a small change.

@@ -71,7 +71,9 @@ The show runs whether or not the window is open. **Closing the window** closes o
 and Remote Access carry on, with GhostShow's icon in the system tray. Click it (or start GhostShow again) to open the
 window. **Quit** (File → Exit, Ctrl+Q, or Quit GhostShow… on the tray icon) says what's still live, offers to save,
 then stops the show and blacks out every output before it exits. `ghostshow-app --background` starts with only the
-tray icon. `ghostshow serve` runs the show with no window at all (on a computer with no screen, say).
+tray icon, and **Start When I Log In** (on the tray icon, in Remote Access, or in the installer) does that at every
+login, so the show is ready without anyone opening GhostShow. `ghostshow serve` runs the show with no window at all
+(on a computer with no screen, say).
 
 ## Hardware
 

@@ -32,6 +32,7 @@ public partial class App : Application
     IClassicDesktopStyleApplicationLifetime? _desktop;
     ShowHost? _show;
     MainWindow? _window;
+    readonly StartAtLogin? _startAtLogin = StartAtLogin.ForThisComputer();
     string? _forNextWindow;   // a problem the next window opened says: settings that didn't load, the last window breaking
     DateTime _lastCrash = DateTime.MinValue;
 
@@ -98,7 +99,7 @@ public partial class App : Application
 
     async Task AttachAsync(MainWindow window)
     {
-        var host = new WindowHost(_show!, window.StorageProvider, new Dialogs.SaveChangesDialogPrompt(window), _logger!);
+        var host = new WindowHost(_show!, window.StorageProvider, new Dialogs.SaveChangesDialogPrompt(window), _logger!, _startAtLogin);
         window.Host = host;
         host.Connect(_forNextWindow);
         _forNextWindow = null;
@@ -124,11 +125,26 @@ public partial class App : Application
         open.Click += (_, _) => OpenWindow();
         var quit = new NativeMenuItem("Quit GhostShow…");
         quit.Click += (_, _) => Quit();
+        var menu = new NativeMenu { Items = { open, new NativeMenuItemSeparator() } };
+        if (_startAtLogin is { } start)
+        {
+            // The same as the installer's choice, and Remote Access's.
+            var atLogin = new NativeMenuItem("Start When I Log In") { ToggleType = MenuItemToggleType.CheckBox, IsChecked = start.IsOn };
+            atLogin.Click += (_, _) =>
+            {
+                start.Set(!start.IsOn);
+                atLogin.IsChecked = start.IsOn;
+            };
+            menu.Opening += (_, _) => atLogin.IsChecked = start.IsOn;
+            menu.Items.Add(atLogin);
+            menu.Items.Add(new NativeMenuItemSeparator());
+        }
+        menu.Items.Add(quit);
         var tray = new TrayIcon
         {
             Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://ghostshow-app/Assets/ghostshow.ico"))),
             ToolTipText = "GhostShow: the show is running",
-            Menu = new NativeMenu { Items = { open, new NativeMenuItemSeparator(), quit } },
+            Menu = menu,
         };
         tray.Clicked += (_, _) => OpenWindow();
         TrayIcon.SetIcons(this, [tray]);

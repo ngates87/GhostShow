@@ -20,14 +20,18 @@ browsers only when that's out of date (about 5 minutes), as `dev.cs` does.
 - Installs Microsoft's Visual C++ runtime if it's missing. The sound library needs it, and a fresh Windows may not have
   it. If that fails, it warns and carries on, since everything but sound still works.
 - Adds Start menu and desktop shortcuts.
-- Refuses to continue while GhostShow is running, in case it's running a show, and asks for it to be closed.
+- Offers, on its last page, to start GhostShow when the person logs in, with only its icon in the tray, so the show
+  (and Remote Access, if it's on) is ready without anyone opening it. It's ticked if GhostShow already starts at
+  login, and unticking it stops that. The same option is in GhostShow (Remote Access, and the tray icon's menu).
+- Refuses to continue while GhostShow is running, in case it's running a show, and asks for it to be quit (it may be
+  running with only its tray icon).
 
 Installing a newer version over an older per-user version replaces the program and keeps everything else. Uninstalling
-(from Windows' list of installed apps) removes the program, and keeps the settings and fixture profiles in
-`%APPDATA%\GhostShow`, and the shows.
+(from Windows' list of installed apps) removes the program and its start at login, and keeps the settings and fixture
+profiles in `%APPDATA%\GhostShow`, and the shows.
 
 Double-click `GhostShow-Setup-1.2.0.exe` and follow the short install flow. `/S` installs silently, and
-`/D=C:\Some\Folder` (last on the command line) picks the folder. Without someone there to close it, a running
+`/D=C:\Some\Folder` (last on the command line) picks the folder, and `/STARTATLOGIN` starts GhostShow at login. Without someone there to close it, a running
 GhostShow makes that fail.
 
 ## Things to expect
