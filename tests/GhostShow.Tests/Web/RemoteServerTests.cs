@@ -49,7 +49,9 @@ public sealed partial class RemoteServerTests : IAsyncLifetime
         public string? Open(Guid timelineId) => Did($"open {timelineId}");
         public string? TestSound(Guid? output, AudioSide side) => Did($"testSound {output} {side}".Trim());
         public Task<string?> SaveAsync() => Task.FromResult(Did("save"));
-        public IReadOnlyList<string> SavedShows() => ["Haunt 2026", "Test show"];
+        public IReadOnlyList<SavedShow> SavedShows() =>
+            [new("Haunt 2026", new DateTime(2026, 12, 14, 21, 30, 0, DateTimeKind.Utc), true), new("Test show", new DateTime(2026, 10, 1, 9, 0, 0, DateTimeKind.Utc), false)];
+        public Task<string?> DuplicateShowAsync(string name, string copyName) => Task.FromResult(Did($"duplicate {name} {copyName}"));
         public Task<string?> NewShowAsync(bool discardUnsaved) => Task.FromResult(Did($"new {discardUnsaved}"));
         public Task<string?> OpenShowAsync(string name, bool discardUnsaved) => Task.FromResult(Did($"openShow {name} {discardUnsaved}"));
         public Task<string?> SaveShowAsAsync(string name) => Task.FromResult(Did($"saveAs {name}"));
@@ -865,20 +867,23 @@ public sealed partial class RemoteServerTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task A_device_can_list_start_open_name_and_rename_shows()
+    public async Task A_device_can_list_start_open_name_rename_and_duplicate_shows()
     {
         using var socket = await ConnectAsync(await PairAsync());
 
         await socket.SendAsync(Encoding.UTF8.GetBytes("""{"type":"command","id":99,"action":"listShows"}"""), WebSocketMessageType.Text, true, TestContext.Current.CancellationToken);
-        var shows = await NextAsync(socket, "shows");
-        Assert.Equal(["Haunt 2026", "Test show"], shows["shows"]!.AsArray().Select(n => n!.GetValue<string>()));
+        var shows = (await NextAsync(socket, "shows"))["shows"]!.AsArray().Select(n => n!.AsObject()).ToList();
+        Assert.Equal(["Haunt 2026", "Test show"], shows.Select(s => s["name"]!.GetValue<string>()));
+        Assert.Equal([true, false], shows.Select(s => s["open"]!.GetValue<bool>()));
+        Assert.Equal(new DateTimeOffset(2026, 12, 14, 21, 30, 0, TimeSpan.Zero), DateTimeOffset.Parse(shows[0]["saved"]!.GetValue<string>(), System.Globalization.CultureInfo.InvariantCulture));
 
         await CommandAsync(socket, new { action = "newShow", discardUnsaved = true });
         await CommandAsync(socket, new { action = "openShow", name = "Test show" });
         await CommandAsync(socket, new { action = "saveShowAs", name = "Scares" });
         await CommandAsync(socket, new { action = "renameShow", name = "Scares 2" });
+        await CommandAsync(socket, new { action = "duplicateShow", name = "Scares 2", copy = "Scares 3" });
 
-        Assert.Equal(["new True", "openShow Test show False", "saveAs Scares", "rename Scares 2"], _host.Commands.Calls);
+        Assert.Equal(["new True", "openShow Test show False", "saveAs Scares", "rename Scares 2", "duplicate Scares 2 Scares 3"], _host.Commands.Calls);
     }
 
     [Theory]
@@ -887,11 +892,12 @@ public sealed partial class RemoteServerTests : IAsyncLifetime
     [InlineData("openShow")]
     [InlineData("saveShowAs")]
     [InlineData("renameShow")]
+    [InlineData("duplicateShow")]
     public async Task An_operator_cant_use_the_file_menu(string action)
     {
         using var socket = await ConnectAsync(await PairAsync(role: "operator"));
 
-        var result = await CommandAsync(socket, new { action, name = "Scares" });
+        var result = await CommandAsync(socket, new { action, name = "Scares", copy = "Scares 2" });
 
         Assert.False(result["ok"]!.GetValue<bool>());
         Assert.Empty(_host.Commands.Calls);

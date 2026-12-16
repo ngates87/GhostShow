@@ -371,7 +371,7 @@ public sealed partial class RemoteServer : IAsyncDisposable
     // ---- commands ----
 
     /// <summary>What only an editor may do; an operator may run the show (play, stop, buttons, Blackout) but not change it.</summary>
-    static readonly HashSet<string> EditorOnly = ["open", "edit", "undo", "redo", "save", "listShows", "newShow", "openShow", "saveShowAs", "renameShow", "learning", "refreshPorts", "pickPort", "enableInput", "patchOutput", "setTrim", "chooseAsio", "saveProfile", "deleteProfile", "downloadLibrary",
+    static readonly HashSet<string> EditorOnly = ["open", "edit", "undo", "redo", "save", "listShows", "newShow", "openShow", "saveShowAs", "renameShow", "duplicateShow", "learning", "refreshPorts", "pickPort", "enableInput", "patchOutput", "setTrim", "chooseAsio", "saveProfile", "deleteProfile", "downloadLibrary",
                                                   "scanOutputs", "assignOutput", "setChannel", "clearUniverse", "setFixtureChannel", "setFixtureControl"];
 
     /// <summary>A message from a device: a command, run on the show's thread, answered with a result.</summary>
@@ -404,6 +404,7 @@ public sealed partial class RemoteServer : IAsyncDisposable
                     "openShow" => await await _host.InvokeAsync(() => _host.Control.OpenShowAsync(ShowName(message), Discard(message))),
                     "saveShowAs" => await await _host.InvokeAsync(() => _host.Control.SaveShowAsAsync(ShowName(message))),
                     "renameShow" => await await _host.InvokeAsync(() => _host.Control.RenameShowAsync(ShowName(message))),
+                    "duplicateShow" => await await _host.InvokeAsync(() => _host.Control.DuplicateShowAsync(ShowName(message), message["copy"]?.GetValue<string>() ?? throw new FormatException("No copy."))),
                     "saveProfile" or "deleteProfile" or "downloadLibrary" => await await _host.InvokeAsync(() => LibraryCommandAsync(message, action)),
                     _ when TriggerActions.Contains(action) => await _host.InvokeAsync(() => TriggerCommand(connection, action, message)),
                     _ when LightingActions.Contains(action) => await _host.InvokeAsync(() => LightingCommand(connection, action, message)),
@@ -433,14 +434,22 @@ public sealed partial class RemoteServer : IAsyncDisposable
 
     static bool Discard(JsonObject message) => message["discardUnsaved"]?.GetValue<bool>() == true;
 
-    /// <summary>The "listShows" command: sends the device the shows it can open.</summary>
+    /// <summary>
+    /// The "listShows" command: sends the device the shows it can open (the library), each with when it was last saved
+    /// (UTC) and whether it's the one open.
+    /// </summary>
     async Task<string?> ListShows(RemoteConnection connection)
     {
-        var names = await _host.InvokeAsync(_host.Control.SavedShows);
+        var shows = await _host.InvokeAsync(_host.Control.SavedShows);
         connection.Send(new JsonObject
         {
             ["type"] = "shows",
-            ["shows"] = new JsonArray([.. names.Select(name => JsonValue.Create(name))]),
+            ["shows"] = new JsonArray([.. shows.Select(show => new JsonObject
+            {
+                ["name"] = show.Name,
+                ["saved"] = DateTime.SpecifyKind(show.Saved, DateTimeKind.Utc).ToString("O"),
+                ["open"] = show.IsOpen,
+            })]),
         }.ToJsonString());
         return null;
     }

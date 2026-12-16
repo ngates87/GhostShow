@@ -11,7 +11,7 @@ namespace GhostShow.App.ViewModels;
 /// <summary>
 /// The show computer's main view: the shared frame over the window's own connection to the server, as a device's
 /// (<see cref="ConnectedShellViewModel"/>), plus what only the show computer's window does, through
-/// <see cref="IThisComputer"/>: its file dialogs, Home, the setup guide, Remote Access, its keys firing triggers. It
+/// <see cref="IThisComputer"/>: its file dialogs, recent shows, the setup guide, Remote Access, its keys firing triggers. It
 /// has no other way to the server (docs/plan-remote.md, step 7 part 3). Its screens refresh 30 times a second on the
 /// UI thread, independent of DMX output timing.
 /// </summary>
@@ -163,15 +163,13 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
     internal ShowSession ScreenSession => Session;
 
     public override bool IsShowComputer => true;
-    public override object? HomePage => _home ??= new HomePageViewModel(this);
-    HomePageViewModel? _home;
     public override object? GuidePart => Guide;
     public override object? MenuBarPart => Remote;
 
     /// <summary>Something that went wrong where no screen did it: said in the status bar, and logged.</summary>
     public void ShowProblem(string message) => ReportError(message);
 
-    // ---- Home screen ----
+    // ---- Home's own part here: its folders, and shows opened from elsewhere ----
 
     protected override async Task OpenRecent(RecentShowRow? row)
     {
@@ -185,15 +183,35 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
         await OpenPathAsync(row.Path);
     }
 
-    [RelayCommand]
-    Task ForgetRecent(RecentShowRow? row) => row is null ? Task.CompletedTask : _thisComputer.ForgetRecentAsync(row.Path);
+    protected override Task ForgetRecent(RecentShowRow? row) => row is null ? Task.CompletedTask : _thisComputer.ForgetRecentAsync(row.Path);
 
     void RefreshRecentShows()
     {
-        var rows = _thisComputer.Files.Recent.Select(r => new RecentShowRow(r.Path, Path.GetFileName(r.Path), Path.GetDirectoryName(r.Path) ?? "", r.Exists)).ToList();
-        if (rows.SequenceEqual(RecentShows)) return;
-        RecentShows.Clear();
-        foreach (var row in rows) RecentShows.Add(row);
+        var files = _thisComputer.Files;
+        var rows = files.Recent.Select(r => new RecentShowRow(r.Path, Path.GetFileName(r.Path), Path.GetDirectoryName(r.Path) ?? "", r.Exists)).ToList();
+        Fill(RecentShows, rows);
+        // Home lists the library itself: the rest are shows kept elsewhere.
+        Fill(RecentElsewhere, [.. rows.Where(row => !InFolder(row.Path, files.ShowsFolder))]);
+
+        static void Fill(System.Collections.ObjectModel.ObservableCollection<RecentShowRow> list, List<RecentShowRow> rows)
+        {
+            if (rows.SequenceEqual(list)) return;
+            list.Clear();
+            foreach (var row in rows) list.Add(row);
+        }
+        static bool InFolder(string path, string folder) =>
+            folder.Length > 0 && Path.GetDirectoryName(Path.GetFullPath(path)) is { } parent
+            && string.Equals(Path.TrimEndingDirectorySeparator(parent), Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)),
+                             OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The usual question here: save (picking a folder for a new show), don't save, or cancel.</summary>
+    protected override async Task<bool?> ReadyToLeaveAsync(string doing) => await _unsavedChanges.ConfirmAsync(doing) ? true : null;
+
+    protected override void OnShowReplaced()
+    {
+        Guide.Reset();
+        base.OnShowReplaced();
     }
 
     protected override void OnPageShown()
@@ -253,8 +271,8 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
         StatusMessage = "";
     }
 
-    /// <summary>Opens a show folder (one with a show.json).</summary>
-    protected override async Task OpenShowAsync()
+    /// <summary>Home's Open a show folder…, and File → Open Show Folder…: a show folder (one with a show.json) anywhere.</summary>
+    protected override async Task OpenFolder()
     {
         if (!await _unsavedChanges.ConfirmAsync("opening another show")) return;
         var folders = await _storage.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = "Open show folder" });
@@ -331,6 +349,3 @@ public sealed partial class MainViewModel : ConnectedShellViewModel
         if (++_ticks % 30 == 0) Guide.Refresh();
     }
 }
-
-/// <summary>The Home page's place in the main view (HomeView shows it, on the show computer only).</summary>
-public sealed record HomePageViewModel(MainViewModel Main);

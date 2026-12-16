@@ -1,8 +1,10 @@
 using System.Text.Json.Nodes;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using GhostShow.App.Client;
 using GhostShow.Core.Diagnostics;
+using GhostShow.Core.Timeline;
 
 namespace GhostShow.App.ViewModels;
 
@@ -11,7 +13,9 @@ namespace GhostShow.App.ViewModels;
 /// device's browser page, and the show computer's own window (<see cref="MainViewModel"/> adds what only it does). The
 /// screens work the connection's copy of the show (<see cref="RemoteShow"/>), and this follows what arrives on it: the
 /// whole show (keeping the timelines that were open), the status (warnings, whether the show is saved, the show
-/// computer's load), who this is paired as, the triggers and the inputs. See docs/plan-remote.md, step 7.
+/// computer's load), who this is paired as, the triggers and the inputs. Its File menu and Home work by name in the
+/// show computer's library (its shows folder), as a device's do; the show computer's window adds its folders and
+/// dialogs. See docs/plan-remote.md, steps 7 and 8.
 /// </summary>
 public abstract partial class ConnectedShellViewModel : ShellViewModel
 {
@@ -27,6 +31,7 @@ public abstract partial class ConnectedShellViewModel : ShellViewModel
         Inputs = new InputsViewModel(Session, connection.Inputs, Buttons);
         Audio = new AudioViewModel(Session, connection.Audio, AudioDevices);
         Diagnostics = new DiagnosticsViewModel(connection.Diagnostics);
+        ShowLibrary = new ShowLibraryViewModel(connection.Link);
 
         connection.Arriving += OnArriving;
         connection.Arrived += OnArrived;
@@ -44,6 +49,9 @@ public abstract partial class ConnectedShellViewModel : ShellViewModel
     public InputsViewModel Inputs { get; }
     public AudioViewModel Audio { get; }
     public DiagnosticsViewModel Diagnostics { get; }
+
+    /// <summary>The shows in the show computer's shows folder, as Home lists them.</summary>
+    public ShowLibraryViewModel ShowLibrary { get; }
 
     public override object AudioPage => Audio;
     public override object InputsPage => Inputs;
@@ -89,6 +97,7 @@ public abstract partial class ConnectedShellViewModel : ShellViewModel
         Lighting.Outputs.Reload();
         ShowDevice(hello["device"]);
         OnPropertyChanged(nameof(Title));
+        if (CurrentPage == Page.Home) ShowLibrary.Refresh();   // (the first time, Home was shown before the connection was up)
     }
 
     /// <summary>A status message (20 times a second): the screens show it at once, with the show computer's warnings and load.</summary>
@@ -135,6 +144,7 @@ public abstract partial class ConnectedShellViewModel : ShellViewModel
     protected override void OnPageShown()
     {
         base.OnPageShown();
+        if (CurrentPage == Page.Home) ShowLibrary.Refresh();
         // The type picker needs the whole library: only fetched once Lighting is wanted.
         if (CurrentPage is >= Page.DmxSetup and <= Page.Monitor) _ = Connection.Library.LoadAsync();
         // The show computer reads its sound files, and measures itself, only while a screen shows it.
@@ -147,6 +157,98 @@ public abstract partial class ConnectedShellViewModel : ShellViewModel
         base.Tick();
         if (++_ticks % 30 == 0) Inputs.Tick();   // once a second: "Last: BTN24 4 s ago"
     }
+
+    // ---- the File menu and Home, by name in the library ----
+
+    /// <summary>Said under a name being asked for: where the show will be.</summary>
+    const string LibraryNote = "It's kept in Documents/GhostShow on the show computer.";
+
+    Task<string?> RequestAsync(string action, params (string Name, System.Text.Json.Nodes.JsonNode? Value)[] fields) => Connection.Link.RequestAsync(action, fields);
+
+    /// <summary>File → Open…: Home, which lists the library.</summary>
+    protected override Task OpenShowAsync()
+    {
+        CurrentPage = Page.Home;
+        return Task.CompletedTask;
+    }
+
+    protected override async Task NewShowAsync()
+    {
+        if (await ReadyToLeaveAsync("starting a new show") is not { } discard) return;
+        if (await RequestAsync("newShow", ("discardUnsaved", discard)) is { } error) ReportError(error);
+        else OnShowReplaced();
+    }
+
+    /// <summary>Saves now; a show that has never been saved is given a name first, and saves itself from then on.</summary>
+    protected override async Task SaveShowAsync()
+    {
+        if (NeedsFirstSave) await SaveFirstAsync();
+        else if (await RequestAsync("save") is { } error) ReportError(error);
+    }
+
+    /// <summary>Names a show that has never been saved, which saves it in the library: whether it was.</summary>
+    async Task<bool> SaveFirstAsync() =>
+        await AskForNameAsync("Save show", "Save", ShowName, name => RequestAsync("saveShowAs", ("name", name)), LibraryNote) is not null;
+
+    /// <summary>File → Rename…: a show that has a name (a new one is named when it's first saved).</summary>
+    protected override async Task Rename()
+    {
+        if (NeedsFirstSave) await SaveFirstAsync();
+        else await AskForNameAsync("Rename show", "Rename", ShowName, name => RequestAsync("renameShow", ("name", name)), LibraryNote);
+    }
+
+    /// <summary>Home: opens a show from the library (the one open already: back to it).</summary>
+    [RelayCommand]
+    async Task OpenFromLibrary(LibraryShowRow? row)
+    {
+        if (row is null) return;
+        if (row.IsOpen && IsShowOpen)
+        {
+            ShowEditor();
+            return;
+        }
+        if (await ReadyToLeaveAsync($"opening {row.Name}") is not { } discard) return;
+        if (await RequestAsync("openShow", ("name", row.Name), ("discardUnsaved", discard)) is { } error)
+        {
+            ReportError(error);
+            ShowLibrary.Refresh();   // it may have gone
+        }
+        else OnShowReplaced();
+    }
+
+    /// <summary>Home: a copy of a show in the library, under a name asked for. The copy isn't opened.</summary>
+    [RelayCommand]
+    async Task DuplicateShow(LibraryShowRow? row)
+    {
+        if (row is null) return;
+        string suggested = TimelineNames.Unique($"{row.Name} copy", ShowLibrary.Shows.Select(s => s.Name));
+        string? copy = await AskForNameAsync($"Duplicate {row.Name}", "Duplicate", suggested,
+                                             name => RequestAsync("duplicateShow", ("name", row.Name), ("copy", name)), LibraryNote);
+        if (copy is null) return;
+        ShowNotice($"Made {copy}, a copy of {row.Name}.");
+        ShowLibrary.Refresh();
+    }
+
+    /// <summary>
+    /// Before leaving the open show for another: whether to go ahead, and if so whether the person agreed to lose a
+    /// show that was never saved (true). Null: stay. The show computer saves a show with a name itself before leaving
+    /// it, so only a never-saved one needs asking about.
+    /// </summary>
+    protected virtual async Task<bool?> ReadyToLeaveAsync(string doing)
+    {
+        if (!IsDirty || !NeedsFirstSave) return false;
+        string? choice = await AskAsync("Lose this show?", $"This show has never been saved. If you carry on with {doing}, it will be lost.",
+                                        "Don't save", "Save it first…");
+        return choice switch
+        {
+            "Don't save" => true,
+            "Save it first…" => await SaveFirstAsync() ? false : null,
+            _ => null,
+        };
+    }
+
+    /// <summary>Another show was opened, or a new one started, from here: the editor on it.</summary>
+    protected virtual void OnShowReplaced() => ShowEditor();
 
     /// <summary>A message in the status bar, for a few seconds.</summary>
     public void ShowNotice(string text)

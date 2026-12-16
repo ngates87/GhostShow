@@ -97,11 +97,12 @@ public sealed class ShowControl(ShowSession session, IPlayback playback, ShowTri
     }
 
     public Task<string?> SaveAsync() => files.SaveForDeviceAsync();
-    public IReadOnlyList<string> SavedShows() => files.SavedShows();
+    public IReadOnlyList<SavedShow> SavedShows() => files.SavedShows();
     public Task<string?> NewShowAsync(bool discardUnsaved) => files.NewForDeviceAsync(discardUnsaved);
     public Task<string?> OpenShowAsync(string name, bool discardUnsaved) => files.OpenByNameAsync(name, discardUnsaved);
     public Task<string?> SaveShowAsAsync(string name) => files.SaveAsByNameAsync(name);
     public Task<string?> RenameShowAsync(string name) => files.RenameAsync(name);
+    public Task<string?> DuplicateShowAsync(string name, string copyName) => files.DuplicateAsync(name, copyName);
 
     public string? TestSound(Guid? output, AudioSide side) =>
         testSound(output, side) ? null

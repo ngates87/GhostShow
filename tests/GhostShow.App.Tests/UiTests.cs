@@ -96,11 +96,11 @@ public class UiTests
         Assert.Null(Finish(files.NewForDeviceAsync(discardUnsaved: true)));
         Assert.Null(Finish(files.SaveAsByNameAsync("Scares")));
         Assert.Equal("Scares", rig.Session.Project.Name);
-        Assert.Equal(["Scares"], files.SavedShows());
+        Assert.Equal(["Scares"], files.SavedShows().Select(s => s.Name));
         Assert.NotNull(Finish(files.SaveAsByNameAsync("Again")));   // it has a name now: Rename is for that
 
         Assert.Null(Finish(files.RenameAsync("Big scares")));
-        Assert.Equal(["Big scares"], files.SavedShows());
+        Assert.Equal(["Big scares"], files.SavedShows().Select(s => s.Name));
         Assert.Equal("Big scares", Path.GetFileName(rig.Session.ShowFolder));
 
         Assert.Null(Finish(files.NewForDeviceAsync(discardUnsaved: false)));

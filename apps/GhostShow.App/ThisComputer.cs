@@ -93,6 +93,9 @@ public interface IThisComputer
 public sealed record ShowFilesState(string Name, string File, bool IsDirty, bool NeedsFirstSave, IReadOnlyList<(string Path, bool Exists)> Recent)
 {
     public static readonly ShowFilesState Empty = new("", "Not saved yet", false, true, []);
+
+    /// <summary>The shows folder, which Home lists as the library (empty: not known).</summary>
+    public string ShowsFolder { get; init; } = "";
 }
 
 /// <summary>What importing a VenueMagic project did: null <see cref="Error"/> if it did, with what it made and what it couldn't convert.</summary>

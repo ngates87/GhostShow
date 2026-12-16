@@ -25,9 +25,6 @@
     </DataTemplate>
 
     <!-- The show computer's parts of the main view (ShellViewModel's places; a device's browser fills them its own way). -->
-    <DataTemplate DataType="vm:HomePageViewModel">
-      <views:HomeView DataContext="{Binding Main}" />
-    </DataTemplate>
     <DataTemplate DataType="vm:AudioViewModel">
       <views:AudioView />
     </DataTemplate>

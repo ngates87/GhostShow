@@ -141,7 +141,8 @@ Audio shows the show computer's devices and the files used by the show; its sett
     show's sound files), to a device that asked with `watchAudio`, whenever it changes.
   - `inputs`: the show computer's serial ports (`state`: the ports found, and each input device's port, status and last
     command), to a device that asked with `watchInputs`, whenever it changes.
-  - `shows`: the names of the shows a device can open, answering `listShows`.
+  - `shows`: the shows a device can open (the library: the shows folder), answering `listShows`, the most recently
+    saved first; each has its `name`, when it was `saved` (ISO 8601, UTC) and whether it's the one `open`.
   - `result`: the answer to a command.
   - `history`: what Undo and Redo would do next on this device (for its Undo button's label), after every change: for its
     timeline (`undo`, `redo`) and for the show's own edits (`showUndo`, `showRedo`).
@@ -169,8 +170,9 @@ Audio shows the show computer's devices and the files used by the show; its sett
     `apps/GhostShow.App/Client/RemoteEdits.cs` for the browser's side.
   - **Undo, redo, save:** `undo` and `redo` act for the timeline the device watches, or with `show: true`, on the show's
     own edits only (a setup screen, where a timeline's edits can't be seen); `save` saves on the show computer.
-  - **File menu:** `listShows`; `newShow` and `openShow` (`name`), with `discardUnsaved: true` once the person agreed to
-    lose a show that was never saved; `saveShowAs` (`name`, a show's first save); `renameShow` (`name`).
+  - **File menu and Home:** `listShows`; `newShow` and `openShow` (`name`), with `discardUnsaved: true` once the person
+    agreed to lose a show that was never saved; `saveShowAs` (`name`, a show's first save); `renameShow` (`name`);
+    `duplicateShow` (`name`, and `copy`, the copy's name: the open show is saved first, and the copy isn't opened).
   - **Fixture library:** `saveProfile` (`profile`, as JSON) and `deleteProfile` (`profile`, its ID) change custom fixture
     types on the show computer; `downloadLibrary` starts downloading the online library. It isn't waited for, since a
     device's commands run one at a time and Blackout mustn't wait behind it.

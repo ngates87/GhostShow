@@ -115,7 +115,9 @@ public abstract partial class ShellViewModel : ObservableObject
     // The show computer's own (shown only there; see IsShowComputer).
     [RelayCommand] protected virtual Task SaveAs() => Task.CompletedTask;
     [RelayCommand] protected virtual Task ImportVenueMagic() => Task.CompletedTask;
+    [RelayCommand] protected virtual Task OpenFolder() => Task.CompletedTask;
     [RelayCommand] protected virtual Task OpenRecent(RecentShowRow? row) => Task.CompletedTask;
+    [RelayCommand] protected virtual Task ForgetRecent(RecentShowRow? row) => Task.CompletedTask;
     [RelayCommand] protected virtual Task OpenOldShow() => Task.CompletedTask;
     [RelayCommand] protected virtual Task CollectAudio() => Task.CompletedTask;
     [RelayCommand] protected virtual Task CloseShow() => Task.CompletedTask;
@@ -125,6 +127,9 @@ public abstract partial class ShellViewModel : ObservableObject
 
     /// <summary>Shows opened or saved on the show computer, most recent first (empty on a device).</summary>
     public ObservableCollection<RecentShowRow> RecentShows { get; } = new();
+
+    /// <summary>The recent shows that aren't in the library (the shows folder), for Home (empty on a device).</summary>
+    public ObservableCollection<RecentShowRow> RecentElsewhere { get; } = new();
 
     /// <summary>File → Exit: the window closes as if its close button was pressed (offering to save first).</summary>
     public event Action? ExitRequested;
@@ -144,10 +149,31 @@ public abstract partial class ShellViewModel : ObservableObject
     [RelayCommand]
     void ShowAbout() => AboutRequested?.Invoke();
 
-    // ---- what each host shows in the frame's places (see the data templates in its App.axaml) ----
+    // ---- questions, laid over the page ----
 
-    /// <summary>Home: shown while no show is open (never on a device: the show computer always has one).</summary>
-    public virtual object? HomePage => null;
+    /// <summary>The question over the page (a name to give, whether to lose a show), on every device; null: none.</summary>
+    [ObservableProperty]
+    public partial QuestionViewModel? Question { get; private set; }
+
+    /// <summary>Asks over the page: the label chosen, or null for Cancel. The last choice is the default.</summary>
+    public Task<string?> AskAsync(string title, string text, params string[] choices) => Ask(QuestionViewModel.Choice(title, text, choices));
+
+    /// <summary>Asks for a name until <paramref name="submit"/> accepts one (returns null): the name, or null if cancelled.</summary>
+    public Task<string?> AskForNameAsync(string title, string confirm, string suggested, Func<string, Task<string?>> submit, string note = "") =>
+        Ask(QuestionViewModel.ForName(title, confirm, suggested, submit, note));
+
+    Task<string?> Ask(QuestionViewModel question)
+    {
+        Question?.Cancel();   // one at a time
+        question.Closed += () =>
+        {
+            if (Question == question) Question = null;
+        };
+        Question = question;
+        return question.Answer;
+    }
+
+    // ---- what each host shows in the frame's places (see the data templates in its App.axaml) ----
 
     public abstract object AudioPage { get; }
     public abstract object InputsPage { get; }
@@ -174,25 +200,43 @@ public abstract partial class ShellViewModel : ObservableObject
 
     /// <summary>
     /// A show is open: the editor and setup screens are shown. When not (at first start, or after Close Show), the
-    /// Home page is: new, open, recent shows.
+    /// Home page is: the library, new, open. A device always has the show computer's show open.
     /// </summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(CurrentPage), nameof(Title))]
+    [NotifyPropertyChangedFor(nameof(CurrentPage), nameof(Title), nameof(ShowsSections))]
     public partial bool IsShowOpen { get; protected set; }
 
     partial void OnIsShowOpenChanged(bool value) => OnPageShown();
+
+    /// <summary>Home is shown over the open show (File → Open…): Back, a section's tab, or opening a show leaves it.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CurrentPage), nameof(ShowsSections))]
+    public partial bool IsHomeShown { get; private set; }
+
+    partial void OnIsHomeShownChanged(bool value) => OnPageShown();
+
+    /// <summary>The sections' tabs and pages are shown: a show is open, and Home isn't over it.</summary>
+    public bool ShowsSections => IsShowOpen && !IsHomeShown;
+
+    /// <summary>Home's Back: to the open show, as it was.</summary>
+    [RelayCommand]
+    void BackToShow() => IsHomeShown = false;
 
     /// <summary>Index of the selected top-level tab (see <see cref="Section"/>).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CurrentPage))]
     public partial int SelectedSection { get; set; }
 
-    partial void OnSelectedSectionChanged(int value) => OnPageShown();
+    partial void OnSelectedSectionChanged(int value)
+    {
+        if (IsHomeShown) IsHomeShown = false;   // (which shows the page itself)
+        else OnPageShown();
+    }
 
     /// <summary>The screen on display; drives which screens refresh.</summary>
     public Page CurrentPage
     {
-        get => !IsShowOpen ? Page.Home : (Section)SelectedSection switch
+        get => !IsShowOpen || IsHomeShown ? Page.Home : (Section)SelectedSection switch
         {
             Section.Timeline => Page.Timeline,
             Section.Lighting => Lighting.CurrentPage,
@@ -202,10 +246,14 @@ public abstract partial class ShellViewModel : ObservableObject
         };
         set
         {
+            if (value == Page.Home)
+            {
+                IsHomeShown = IsShowOpen;   // with no show open, Home is where you are anyway
+                return;
+            }
+            IsHomeShown = false;
             switch (value)
             {
-                case Page.Home:
-                    break;   // Home is where you are when no show is open; File → Close Show gets there
                 case Page.Timeline:
                     SelectedSection = (int)Section.Timeline;
                     break;

@@ -43,9 +43,12 @@ An optional release version can be supplied, for example `dotnet run installer/b
 
 ## The app
 
-The app opens straight into the show you used last (File → Close Show, or no recent show, gives the **Home** page:
-new show, open a show, recent shows). The **menu bar** has File (New, Open, Open Recent, Save, Close Show…), Edit,
-View, and Playback; below it are the transport and Blackout. With a show open, the window has these tabs:
+The app opens straight into the show you used last. **Home** lists the shows kept in Documents/GhostShow (open one,
+or duplicate it), and starts a new one; on the show computer it also opens a show folder from anywhere, an older show
+file or a VenueMagic project, and lists shows used elsewhere on it. It's there with no show open (first start, or
+after File → Close Show), and File → Open… (Ctrl+O) brings it up over the open show, on any device. The **menu bar**
+has File (New, Open, Open Recent, Save, Close Show…), Edit, View, and Playback; below it are the transport and
+Blackout. With a show open, the window has these tabs:
 
 | Tab | Screen | For |
 |---|---|---|

@@ -2,8 +2,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:GhostShow.App.ViewModels"
              x:Class="GhostShow.App.Views.HomeView"
-             x:DataType="vm:MainViewModel">
-  <!-- Shown when no show is open (first start, or after File → Close Show): start a show, or pick a recent one. -->
+             x:DataType="vm:ConnectedShellViewModel">
+  <!-- Home, on every device: the library (the shows in the show computer's shows folder), and a new show. Shown when no
+       show is open on the show computer (first start, or after File → Close Show), and from File → Open… anywhere.
+       The show computer's window adds its folders and dialogs, and recent shows kept elsewhere. -->
   <ScrollViewer>
     <StackPanel Spacing="24" Margin="24,32" MaxWidth="900" HorizontalAlignment="Left">
 
@@ -15,44 +17,83 @@
         </StackPanel>
       </StackPanel>
 
+      <Button Content="← Back to the show" Command="{Binding BackToShowCommand}" IsVisible="{Binding IsShowOpen}" Padding="12,6" />
+
       <!-- Start something else -->
-      <StackPanel Spacing="8">
+      <StackPanel Spacing="8" IsVisible="{Binding IsEditor}">
         <TextBlock Text="Start" Classes="heading" />
         <WrapPanel>
           <Button Command="{Binding NewCommand}" Margin="0,0,10,10" Padding="16,10" MinWidth="200">
             <StackPanel Spacing="2">
               <TextBlock Text="New show" FontWeight="SemiBold" />
-              <TextBlock Text="An empty show; Save picks its folder" Opacity="0.7" FontSize="12" />
+              <TextBlock Text="An empty show; Save gives it a name" Opacity="0.7" FontSize="12" />
             </StackPanel>
           </Button>
-          <Button Command="{Binding OpenCommand}" Margin="0,0,10,10" Padding="16,10" MinWidth="200">
+          <Button Command="{Binding OpenFolderCommand}" Margin="0,0,10,10" Padding="16,10" MinWidth="200" IsVisible="{Binding IsShowComputer}">
             <StackPanel Spacing="2">
-              <TextBlock Text="Open show…" FontWeight="SemiBold" />
-              <TextBlock Text="A show folder (with a show.json)" Opacity="0.7" FontSize="12" />
+              <TextBlock Text="Open a show folder…" FontWeight="SemiBold" />
+              <TextBlock Text="A show kept anywhere (a folder with a show.json)" Opacity="0.7" FontSize="12" />
             </StackPanel>
           </Button>
-          <Button Command="{Binding OpenOldShowCommand}" Margin="0,0,10,10" Padding="16,10" MinWidth="200">
+          <Button Command="{Binding OpenOldShowCommand}" Margin="0,0,10,10" Padding="16,10" MinWidth="200" IsVisible="{Binding IsShowComputer}">
             <StackPanel Spacing="2">
               <TextBlock Text="Open older show file…" FontWeight="SemiBold" />
               <TextBlock Text="A single .json from earlier versions" Opacity="0.7" FontSize="12" />
             </StackPanel>
           </Button>
+          <Button Command="{Binding ImportVenueMagicCommand}" Margin="0,0,10,10" Padding="16,10" MinWidth="200" IsVisible="{Binding IsShowComputer}">
+            <StackPanel Spacing="2">
+              <TextBlock Text="Import VenueMagic project…" FontWeight="SemiBold" />
+              <TextBlock Text="A new show from its patch (.vmp)" Opacity="0.7" FontSize="12" />
+            </StackPanel>
+          </Button>
         </WrapPanel>
       </StackPanel>
 
-      <!-- Recent shows on this computer -->
-      <StackPanel Spacing="8">
-        <TextBlock Text="Recent shows" Classes="heading" />
-        <TextBlock Text="Shows you open or save appear here." Opacity="0.7" IsVisible="{Binding !RecentShows.Count}" />
-        <ItemsControl ItemsSource="{Binding RecentShows}">
+      <!-- The library: the show computer's shows folder -->
+      <StackPanel Spacing="8" IsVisible="{Binding IsEditor}">
+        <TextBlock Text="Shows" Classes="heading" />
+        <TextBlock Text="Shows saved by name are kept in Documents/GhostShow on the show computer, and listed here on every device."
+                   Opacity="0.7" TextWrapping="Wrap" FontSize="12" />
+        <TextBlock Text="No shows have been saved there yet." Opacity="0.7" IsVisible="{Binding ShowLibrary.IsEmpty}" />
+        <ItemsControl ItemsSource="{Binding ShowLibrary.Shows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:LibraryShowRow">
+              <DockPanel Margin="0,0,0,6">
+                <Button DockPanel.Dock="Right" Content="Duplicate…" Padding="10,4" Margin="6,0,0,0" VerticalAlignment="Center"
+                        ToolTip.Tip="Make a copy of this show, under another name"
+                        Command="{Binding $parent[UserControl].((vm:ConnectedShellViewModel)DataContext).DuplicateShowCommand}" CommandParameter="{Binding}" />
+                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12,8"
+                        Command="{Binding $parent[UserControl].((vm:ConnectedShellViewModel)DataContext).OpenFromLibraryCommand}" CommandParameter="{Binding}">
+                  <StackPanel Spacing="2">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                      <Border Background="#2E5D32" CornerRadius="3" Padding="6,0" IsVisible="{Binding IsOpen}" VerticalAlignment="Center">
+                        <TextBlock Text="Open now" FontSize="11" Foreground="White" />
+                      </Border>
+                    </StackPanel>
+                    <TextBlock Text="{Binding SavedText}" Opacity="0.65" FontSize="12" />
+                  </StackPanel>
+                </Button>
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <!-- The show computer's: shows opened or saved somewhere else on it -->
+      <StackPanel Spacing="8" IsVisible="{Binding IsShowComputer}">
+        <TextBlock Text="Elsewhere on this computer" Classes="heading" />
+        <TextBlock Text="Shows you open or save in other folders appear here." Opacity="0.7" IsVisible="{Binding !RecentElsewhere.Count}" />
+        <ItemsControl ItemsSource="{Binding RecentElsewhere}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="vm:RecentShowRow">
               <DockPanel Margin="0,0,0,6">
                 <Button DockPanel.Dock="Right" Content="×" Padding="8,2" Margin="6,0,0,0" VerticalAlignment="Center"
                         ToolTip.Tip="Remove from this list (the show itself isn't touched)"
-                        Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).ForgetRecentCommand}" CommandParameter="{Binding}" />
+                        Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).ForgetRecentCommand}" CommandParameter="{Binding}" />
                 <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="12,8" IsEnabled="{Binding Exists}"
-                        Command="{Binding $parent[UserControl].((vm:MainViewModel)DataContext).OpenRecentCommand}" CommandParameter="{Binding}">
+                        Command="{Binding $parent[UserControl].((vm:ShellViewModel)DataContext).OpenRecentCommand}" CommandParameter="{Binding}">
                   <StackPanel Spacing="2">
                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                     <TextBlock Text="{Binding Location}" Opacity="0.65" FontSize="12" TextTrimming="CharacterEllipsis" />

@@ -43,8 +43,17 @@ public interface IShowControl
     /// <summary>Saves the show where it's saved already (choosing a place is done on the show computer).</summary>
     Task<string?> SaveAsync();
 
-    /// <summary>The shows a device can open: the folders in the shows folder (<c>AppPaths.ShowsDirectory</c>).</summary>
-    IReadOnlyList<string> SavedShows();
+    /// <summary>
+    /// The shows a device can open, the library: the folders in the shows folder (<c>AppPaths.ShowsDirectory</c>),
+    /// the most recently saved first.
+    /// </summary>
+    IReadOnlyList<SavedShow> SavedShows();
+
+    /// <summary>
+    /// Copies a show in the shows folder to a new one called <paramref name="copyName"/> (the open show's latest
+    /// changes are saved first). The copy isn't opened.
+    /// </summary>
+    Task<string?> DuplicateShowAsync(string name, string copyName);
 
     /// <summary>
     /// Starts a new show. The show open now is saved first if it has a folder. If it has never been saved, this is
@@ -64,3 +73,8 @@ public interface IShowControl
     /// <summary>Plays a short test tone on one of the show's audio outputs (null: Main), to check which speakers it is.</summary>
     string? TestSound(Guid? output, AudioSide side);
 }
+
+/// <summary>A show in the shows folder, as a device's library lists it.</summary>
+/// <param name="Saved">When it was last saved (its show.json written), in UTC.</param>
+/// <param name="IsOpen">It's the show open now.</param>
+public sealed record SavedShow(string Name, DateTime Saved, bool IsOpen);

@@ -122,7 +122,7 @@ sealed class LocalThisComputer : IThisComputer, IDisposable
     void FilesNow()
     {
         var files = _server.Files;
-        var state = new ShowFilesState(files.ShowName, files.ShowFile, files.IsDirty, files.NeedsFirstSave, files.RecentShows);
+        var state = new ShowFilesState(files.ShowName, files.ShowFile, files.IsDirty, files.NeedsFirstSave, files.RecentShows) { ShowsFolder = files.ShowsFolder };
         Ui(() =>
         {
             Files = state;

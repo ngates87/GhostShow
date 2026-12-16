@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:GhostShow.App.ViewModels"
+             x:Class="GhostShow.App.Views.QuestionView"
+             x:DataType="vm:QuestionViewModel">
+  <!-- A question over the page, on every device (see QuestionViewModel): the page behind is dimmed and can't be clicked.
+       Enter picks the last choice, Esc cancels. -->
+  <Border Background="#99000000">
+    <Border Background="#2A2A2A" CornerRadius="6" Padding="16" MinWidth="300" MaxWidth="520"
+            HorizontalAlignment="Center" VerticalAlignment="Center">
+      <StackPanel Spacing="10">
+        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding Text}" TextWrapping="Wrap"
+                   IsVisible="{Binding Text, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBox x:Name="NameBox" Text="{Binding Name}" MinWidth="320" IsVisible="{Binding AsksForName}" />
+        <TextBlock Text="{Binding Problem}" Foreground="Goldenrod" TextWrapping="Wrap"
+                   IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Text="{Binding Note}" Opacity="0.6" FontSize="12" TextWrapping="Wrap"
+                   IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <ItemsControl ItemsSource="{Binding Choices}" HorizontalAlignment="Right">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="8" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:QuestionChoice">
+              <Button Content="{Binding Label}" Classes.accent="{Binding IsDefault}"
+                      Command="{Binding $parent[UserControl].((vm:QuestionViewModel)DataContext).ChooseCommand}" CommandParameter="{Binding}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+  </Border>
+</UserControl>

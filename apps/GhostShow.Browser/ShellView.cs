@@ -21,7 +21,6 @@ sealed class ShellView : Border
 
     readonly TextBlock _message = new() { Foreground = Brushes.Gray, FontSize = 18, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new(24) };
     readonly RemoteShow _show = new(BrowserPage.Endpoint(), BuiltInProfiles);
-    readonly FileMenu _fileMenu;
     readonly BrowserShellViewModel _shell;
     bool _shown;
 
@@ -30,8 +29,7 @@ sealed class ShellView : Border
         Background = Brushes.Black;
         Child = _message;
         _message.Text = "Connecting to the show computer…";
-        _fileMenu = new FileMenu(_show.Link, text => _shell!.ShowNotice(text), () => _show.Session.Project.Name);
-        _shell = new BrowserShellViewModel(_show, _fileMenu);
+        _shell = new BrowserShellViewModel(_show);
         _shell.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ShellViewModel.Title)) ShowTitle();
@@ -44,7 +42,7 @@ sealed class ShellView : Border
             if (!_shown)
             {
                 _shown = true;
-                Child = new Panel { Children = { new MainView { DataContext = _shell }, _fileMenu.Questions } };
+                Child = new MainView { DataContext = _shell };
                 OpenFromAddress();
             }
             ShowTitle();
@@ -65,7 +63,7 @@ sealed class ShellView : Border
     void OnKeyDown(object? sender, Avalonia.Input.KeyEventArgs e)
     {
         if (e.Key != Avalonia.Input.Key.S || !e.KeyModifiers.HasFlag(Avalonia.Input.KeyModifiers.Control)) return;
-        if (_shell.IsEditor) _fileMenu.Save();
+        if (_shell.IsEditor && _shell.Question is null) _shell.SaveCommand.Execute(null);
         e.Handled = true;
     }
 

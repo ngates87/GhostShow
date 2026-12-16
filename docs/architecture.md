@@ -93,8 +93,11 @@ assigned go to the simulator.
 ## User interface
 
 A menu bar (File, Edit, View, Playback) and a slim toolbar (transport, warnings, Blackout) are always there. On
-start the last show reopens; with no show open (first start, or after File → Close Show) the window shows **Home**:
-new show, open show, recent shows (kept in machine settings). With a show open, the tabs are:
+start the last show reopens; with no show open (first start, or after File → Close Show) the window shows **Home**,
+which File → Open… also brings up over the open show, on every device: the library (the shows folder, listed by the
+server), a new show, and on the show computer its folder dialogs and the shows used elsewhere on it (its recent list,
+kept in machine settings). Questions (a name to give, whether to lose a show) are laid over the page on every device
+(`QuestionViewModel`). With a show open, the tabs are:
 
 | Tab | Screens |
 |---|---|

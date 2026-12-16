@@ -1,6 +1,7 @@
 using GhostShow.Core.Editing;
 using GhostShow.Core.Engine;
 using GhostShow.Core.Model;
+using GhostShow.Core.Playback;
 using GhostShow.Core.Storage;
 using GhostShow.Core.Timeline;
 
@@ -292,13 +293,83 @@ public sealed class ShowFiles : IDisposable
 
     // ---- a device's File menu: by name, in the shows folder (each returns null when done, otherwise why not) ----
 
-    public IReadOnlyList<string> SavedShows()
+    /// <summary>The shows folder: the library, which every device's Home lists.</summary>
+    public string ShowsFolder => _paths.ShowsDirectory;
+
+    /// <summary>The shows in the shows folder: the library every device opens from. The most recently saved first.</summary>
+    public IReadOnlyList<SavedShow> SavedShows()
     {
         if (!Directory.Exists(_paths.ShowsDirectory)) return [];
         return [.. Directory.EnumerateDirectories(_paths.ShowsDirectory)
             .Where(ShowFolderStore.IsShowFolder)
-            .Select(folder => Path.GetFileName(folder)!)
-            .Order(StringComparer.OrdinalIgnoreCase)];
+            .Select(folder => new SavedShow(Path.GetFileName(folder)!, File.GetLastWriteTimeUtc(Path.Combine(folder, ShowFolderStore.ShowFileName)), IsOpen(folder)))
+            .OrderByDescending(show => show.Saved)
+            .ThenBy(show => show.Name, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>Whether this folder is where the open show is saved.</summary>
+    bool IsOpen(string folder) =>
+        _session.ShowFolder is { } open && !_session.IsSingleFileShow
+        && string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(open)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)),
+                         OperatingSystem.IsLinux() ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Copies a show in the shows folder to a new one, named <paramref name="copyName"/>; the copy isn't opened. If it's
+    /// the open show, its latest changes are saved first, so the copy has them.
+    /// </summary>
+    public async Task<string?> DuplicateAsync(string name, string copyName)
+    {
+        if (TimelineNames.Problem(name) is { } invalid) return invalid;
+        if (TimelineNames.Problem(copyName) is { } invalidCopy) return invalidCopy;
+        string folder = Path.GetFullPath(Path.Combine(_paths.ShowsDirectory, name));
+        if (!ShowFolderStore.IsShowFolder(folder)) return $"There's no show called {name} any more.";
+        if (NameIsTaken(_paths.ShowsDirectory, copyName)) return $"There's already a show called {copyName}.";
+        bool open = IsOpen(folder);
+        if (open && IsDirty && !await WriteAsync(folder: null)) return $"Couldn't save {name} first, so it wasn't copied: see the show computer.";
+
+        string target = Path.Combine(_paths.ShowsDirectory, copyName);
+        // An automatic save of the open show mustn't be writing into it while it's copied.
+        if (open) await _saveGate.WaitAsync();
+        try
+        {
+            // Its sounds may be large: copied off the show's thread, which carries on meanwhile.
+            await Task.Run(() => CopyShow(folder, target, copyName));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            try
+            {
+                if (Directory.Exists(target)) Directory.Delete(target, recursive: true);
+            }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+            {
+                return $"Couldn't copy {name}: {ex.Message} What was copied is still in {target}.";
+            }
+            return $"Couldn't copy {name}: {ex.Message}";
+        }
+        finally
+        {
+            if (open) _saveGate.Release();
+        }
+        Say($"Copied {name} to {copyName}.");
+        return null;
+    }
+
+    /// <summary>Everything in the show's folder, then the copy's show.json takes its new name.</summary>
+    static void CopyShow(string from, string to, string name)
+    {
+        Directory.CreateDirectory(to);
+        foreach (string directory in Directory.EnumerateDirectories(from, "*", SearchOption.AllDirectories))
+            Directory.CreateDirectory(Path.Combine(to, Path.GetRelativePath(from, directory)));
+        foreach (string file in Directory.EnumerateFiles(from, "*", SearchOption.AllDirectories))
+            File.Copy(file, Path.Combine(to, Path.GetRelativePath(from, file)));
+
+        string showFile = Path.Combine(to, ShowFolderStore.ShowFileName);
+        if (System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(showFile)) is System.Text.Json.Nodes.JsonObject show)
+        {
+            show["name"] = name;
+            File.WriteAllText(showFile, show.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+        }
     }
 
     /// <summary>

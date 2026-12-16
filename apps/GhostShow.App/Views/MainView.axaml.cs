@@ -73,12 +73,12 @@ public partial class MainView : UserControl
     /// monitor lists it, and it presses the show button with that key. While typing in a field, keys that type (letters,
     /// digits) go to the field instead, but F keys and the like still press their buttons: a field left with the cursor in
     /// it mustn't silently stop the show's keys. While a button is waiting for a key, the key goes to that instead. Esc
-    /// finishes editing the buttons.
+    /// finishes editing the buttons. While a question is over the page, keys are its own (see QuestionView).
     /// </summary>
     void OnKeyDown(object? sender, KeyEventArgs e)
     {
         bool isRepeat = !_heldKeys.Add(e.Key);
-        if (DataContext is not ShellViewModel { IsShowOpen: true } viewModel) return;
+        if (DataContext is not ShellViewModel { IsShowOpen: true, Question: null } viewModel) return;
         var buttons = viewModel.Buttons;
         if (buttons.IsLearningKey)
         {
@@ -159,6 +159,7 @@ public partial class MainView : UserControl
     void OnKeyDownAfterControls(object? sender, KeyEventArgs e)
     {
         if (e.Key is not (Key.Enter or Key.Escape) || Host?.FocusManager?.GetFocusedElement() is not TextBox) return;
+        if (DataContext is ShellViewModel { Question: not null }) return;   // the question's: a refused name stays to be corrected
         LeaveField();
         e.Handled = true;
     }

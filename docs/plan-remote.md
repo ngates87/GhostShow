@@ -460,7 +460,28 @@ Small steps; each one leaves the app working.
 
    One program rather than two: the window and the server share a process, the window over its in-memory connection.
    A real port or a pipe waits until a window as a program of its own is wanted; after part 3 it's a small change.
-8. **Browser polish:**
+8. **The show library** (planned 2026-12-16): GhostShow keeps the shows in its own folder (Documents/GhostShow), and
+   every device works with them by name, through the same screens. Each part committed alone with every test passing:
+   1. **Home is the library, on every device.** The server lists its shows (name, when last saved, which is open) and
+      duplicates one by name; `ShowLibraryViewModel` (shared) shows them over the connection, with Open, Duplicate
+      and New. Home is that page everywhere: File → Open… goes there on a device too. The show computer's Home also
+      has its folder dialogs (Open a folder, an older show file, Import VenueMagic) and its recent shows kept elsewhere.
+
+      **Done (2026-12-16).** `ShowFiles.SavedShows` lists name, last saved and open; `DuplicateAsync` copies a show
+      (saving the open one first, its files copied off the show's thread) and gives the copy's show.json its name.
+      Home (`HomeView`, shared) is shown over the open show by File → Open… (`ShellViewModel.IsHomeShown`); Back, a
+      section or opening a show leaves it. The questions are laid over the page on every device
+      (`QuestionViewModel`, `QuestionView`; keys are the question's while it's there), and with them a device's File
+      menu moved into the shared `ConnectedShellViewModel` (New, Save, Rename by name), so the browser's `FileMenu`
+      went already. The show computer keeps its own New, Save and Save As, and its save-changes dialog, until part 2.
+      Tests: `ShowLibraryTests`.
+   2. **One File menu.** New, Open…, Save, Save As… and Rename… do the same on every device, by name in the library;
+      the show computer keeps Save to Folder…, its other dialogs, Close Show and Exit. The questions they ask (a name,
+      whether to lose unsaved changes) are laid over the page on every device rather than in windows, so
+      `BrowserShellViewModel` goes (the browser's `FileMenu` went in part 1).
+   3. **Files in and out.** From a device: a sound, a VenueMagic project or a fixture file comes in by upload (the
+      browser's file picker, then an HTTP upload with the device's token), and a show goes out as a zip download.
+9. **Browser polish:**
    - A symbol font (▾ and ⚙ show as boxes).
    - Checking which keyboard shortcuts the browser takes first (Ctrl+W can't be taken back), and whether plain `http://`
      limits the clipboard.
