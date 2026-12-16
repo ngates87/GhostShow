@@ -406,10 +406,14 @@ Small steps; each one leaves the app working.
    Planned 2026-12-15 as parts, each committed alone with every UI test passing:
    1. **The direct path deleted (done 2026-12-15).** The window always works the show over its connection;
       `GHOSTSHOW_WINDOW` and the UI tests' direct mode are gone, and so is `LocalAudioDevices`.
-   2. **One main view model for every device.** What the browser's page and the window both do with the connection
-      (the show arriving with the open tabs kept, the status's warnings, saved state and load, who it's paired as,
-      notices) is one shared `ConnectedShellViewModel`. The browser keeps only what a page does: its title, `?open=`,
-      Ctrl+S. `BrowserShellViewModel` and most of `ShellView.cs` go.
+   2. **One main view model for every device (done 2026-12-15).** What the browser's page and the window both did with
+      the connection (the show arriving with the open tabs kept, the status's warnings, saved state and load, who it's
+      paired as, notices, which screens the show computer keeps up to date, Blackout) is one shared
+      `ConnectedShellViewModel`, with the Audio, Inputs and Diagnostics screens. The status bar's right is the same
+      on both (`ConnectionStatusViewModel`): saved or not, who a device is, the show computer's load. `ShellView.cs`
+      keeps only what a page does (its title, `?open=`, Ctrl+S), and `BrowserShellViewModel` only a device's File
+      menu by name, until the show library makes File the same everywhere. The browser build compiles; it hasn't
+      been tried in a browser since (the WebAssembly tools aren't on this computer yet).
    3. **This computer's own things over its connection.** The window stops reaching into the server: what only the
       show computer's window may do is a command accepted only on its own connection (its keys, opening and saving by
       folder, importing a VenueMagic project, closing the show, Remote Access, its panel widths). Afterwards
