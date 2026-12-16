@@ -180,7 +180,7 @@ Approved 2026-11-07:
    from there, then Inputs, Audio, and Diagnostics with Home.
 4. **The desktop keeps its direct path** until plan-remote's step 5 is tried: it's what the UI tests run on, and it
    can't break the show computer's own screens. (Step 5 is done: since 2026-12-13 the window works over its
-   connection by default, and the direct path is only `GHOSTSHOW_WINDOW=direct`, until step 7.)
+   connection by default; plan-remote step 7 deleted the direct path on 2026-12-15.)
 
 ## Risks
 

@@ -44,35 +44,26 @@ public sealed partial class MainViewModel : ShellViewModel
     readonly ShowControl _control;
     readonly ServerTick _serverTick;
     readonly ShowRemote _remote;
-    readonly RemoteShow? _window;   // the window's own connection, when it works the show over it
+    readonly RemoteShow _window;   // the window's own connection: the screens work the show over it, as a device's do
     readonly CancellationTokenSource _windowStop = new();
 
     /// <summary>
-    /// Whether the window works the show over its connection, as a device does (docs/plan-remote.md, step 5): it does,
-    /// unless GHOSTSHOW_WINDOW=direct asks for the old direct path, kept until step 7 deletes it.
-    /// </summary>
-    public static bool OverTheConnection => Environment.GetEnvironmentVariable("GHOSTSHOW_WINDOW") != "direct";
-
-    /// <param name="overTheConnection">
     /// The screens work a copy of the show kept in step over the window's own connection to the server, as a device's
-    /// do (see <see cref="RemoteShow"/>), rather than the server's show directly. What only the show computer does
-    /// (Home, its file dialogs, Remote Access, the close warning, the server's refresh) still calls the server here.
-    /// </param>
-    public MainViewModel(ShowServices services, IStorageProvider storage, ISaveChangesPrompt savePrompt, ILogger<MainViewModel> logger,
-                         bool overTheConnection = false)
-        : this(new ShowServer(services, logger), storage, savePrompt, logger, overTheConnection)
+    /// do (see <see cref="RemoteShow"/>; docs/plan-remote.md, step 5). What only the show computer does (Home, its file
+    /// dialogs, Remote Access, the close warning, the server's refresh) still calls the server here.
+    /// </summary>
+    public MainViewModel(ShowServices services, IStorageProvider storage, ISaveChangesPrompt savePrompt, ILogger<MainViewModel> logger)
+        : this(new ShowServer(services, logger), storage, savePrompt, logger)
     {
     }
 
-    MainViewModel(ShowServer server, IStorageProvider storage, ISaveChangesPrompt savePrompt, ILogger logger, bool overTheConnection)
-        : this(server, storage, savePrompt, logger,
-               overTheConnection ? new RemoteShow(WindowConnection.To(server.Remote), FixtureProfileLoader.LoadBuiltIn()) : null)
+    MainViewModel(ShowServer server, IStorageProvider storage, ISaveChangesPrompt savePrompt, ILogger logger)
+        : this(server, storage, savePrompt, logger, new RemoteShow(WindowConnection.To(server.Remote), FixtureProfileLoader.LoadBuiltIn()))
     {
     }
 
-    MainViewModel(ShowServer server, IStorageProvider storage, ISaveChangesPrompt savePrompt, ILogger logger, RemoteShow? window)
-        : base(window?.Session ?? server.Services.Session,
-               window is null ? ShellServicesOf(server) : window.Services with { Triggers = new WindowTriggers(window.Triggers, server.Triggers) })
+    MainViewModel(ShowServer server, IStorageProvider storage, ISaveChangesPrompt savePrompt, ILogger logger, RemoteShow window)
+        : base(window.Session, window.Services with { Triggers = new WindowTriggers(window.Triggers, server.Triggers) })
     {
         _server = server;
         _window = window;
@@ -87,7 +78,7 @@ public sealed partial class MainViewModel : ShellViewModel
 
         ShowPlayback = server.Playback;
         _diagnostics = server.Diagnostics;
-        Diagnostics = new DiagnosticsViewModel(window?.Diagnostics ?? (IDiagnostics)_diagnostics);
+        Diagnostics = new DiagnosticsViewModel(window.Diagnostics);
         _load = server.Load;
         _triggers = server.Triggers;
         _files = server.Files;
@@ -101,14 +92,13 @@ public sealed partial class MainViewModel : ShellViewModel
             Timeline.OpenTimeline(timeline);
             Timeline.Tree.Reveal(timeline);
         };
-        _inputSetup = server.Inputs;
-        Inputs = new InputsViewModel(Session, window?.Inputs ?? (IInputSetup)_inputSetup, Buttons);
+        Inputs = new InputsViewModel(Session, window.Inputs, Buttons);
         BottomWorkspace = new BottomWorkspaceViewModel(Playback, Inputs.Monitor, Lighting, Diagnostics, settings.Panels, offersPlaying: false);
         _audioSetup = server.Audio;
         _serverTick = server.Tick;
         _remote = server.Remote;
         Remote = new RemoteViewModel(_remote);
-        Audio = new AudioViewModel(Session, window?.Audio ?? (IAudioSetup)_audioSetup, AudioDevices);
+        Audio = new AudioViewModel(Session, window.Audio, AudioDevices);
         _ = AudioDevices.RefreshAsync();
         Guide = new SetupGuideViewModel(session, settings, page => CurrentPage = page, () =>
         {
@@ -116,7 +106,7 @@ public sealed partial class MainViewModel : ShellViewModel
             if (Timeline.Tracks.FirstOrDefault(t => t.IsLighting) is { } lighting) Timeline.EditChannels(lighting);
         });
         server.ScreensFollowShow = ScreensFollowShow;
-        if (window is not null) FollowTheConnection(window);
+        FollowTheConnection(window);
         _files.Changed += () =>
         {
             IsDirty = _files.IsDirty;
@@ -171,10 +161,6 @@ public sealed partial class MainViewModel : ShellViewModel
         window.InputArrived += m => RemoteTriggers.OnInput(Buttons, m);
         window.Edits.Notice += message => StatusMessage = message;
     }
-
-    /// <summary>The server's own services, for the screens on this computer.</summary>
-    static ShellServices ShellServicesOf(ShowServer server) =>
-        new(server.Playback, server.Library, server.Outputs, server.Levels, LocalAudioDevices.For(server.AudioOutputs), new LocalTriggers(server.Triggers));
 
     // ---- the side panels' widths: this computer's, as last dragged ----
 
@@ -243,16 +229,15 @@ public sealed partial class MainViewModel : ShellViewModel
 
     public RemoteViewModel Remote { get; }
 
-    /// <summary>The show the screens work on: the server's, or over the connection the window's copy of it.</summary>
+    /// <summary>The show the screens work on: the window's copy of the server's, kept in step over its connection.</summary>
     internal ShowSession ScreenSession => Session;
 
-    /// <summary>The window's own connection, when it works the show over it.</summary>
-    internal RemoteShow? Connection => _window;
+    /// <summary>The window's own connection.</summary>
+    internal RemoteShow Connection => _window;
     public AudioViewModel Audio { get; }
     public SetupGuideViewModel Guide { get; }
     public DiagnosticsViewModel Diagnostics { get; }
     public InputsViewModel Inputs { get; }
-    readonly LocalInputSetup _inputSetup;
     readonly ShowTriggers _triggers;
     readonly LocalAudioSetup _audioSetup;
     readonly LocalDiagnostics _diagnostics;
@@ -312,10 +297,10 @@ public sealed partial class MainViewModel : ShellViewModel
             _ = Audio.RefreshDevicesCommand.ExecuteAsync(null);
             _audioSetup.Refresh();
         }
-        // Over the connection, the server keeps a screen up to date while it says it's watching.
-        _window?.Audio.SetWatching(CurrentPage == Page.Audio);
-        _window?.Diagnostics.SetWatching(CurrentPage == Page.Diagnostics);
-        if (_window is not null && CurrentPage is >= Page.DmxSetup and <= Page.Monitor) _ = _window.Library.LoadAsync();
+        // The server keeps a screen up to date while the window says it's watching.
+        _window.Audio.SetWatching(CurrentPage == Page.Audio);
+        _window.Diagnostics.SetWatching(CurrentPage == Page.Diagnostics);
+        if (CurrentPage is >= Page.DmxSetup and <= Page.Monitor) _ = _window.Library.LoadAsync();
         _outputSetup.Refresh();
         if (CurrentPage == Page.Diagnostics) _diagnostics.Refresh();
         if (CurrentPage == Page.InputMonitor) Inputs.RefreshPortsCommand.Execute(null);   // a cable may have been plugged in
@@ -331,7 +316,7 @@ public sealed partial class MainViewModel : ShellViewModel
         if (settingsError is not null) ReportError(settingsError);
         RefreshRecentShows();
         await _server.StartAsync(_tick.Start);
-        if (_window is not null) _ = _window.RunAsync(_windowStop.Token);
+        _ = _window.RunAsync(_windowStop.Token);
     }
 
     /// <summary>Stops output (each universe sends its blackout first) within the outputs' stop timeout.</summary>
@@ -467,21 +452,9 @@ public sealed partial class MainViewModel : ShellViewModel
     Task SaveSettingsAsync() => _server.SaveSettingsAsync();
 
     /// <summary>Another show is open: the screens follow it (the server's part is in <see cref="ShowServer"/>).</summary>
+    /// <remarks>The copy of the new show arrives over the connection (see <see cref="FollowTheConnection"/>).</remarks>
     Task ScreensFollowShow()
     {
-        if (_window is not null)   // the copy arrives over the connection (FollowTheConnection)
-        {
-            Guide.Reset();
-            ShowEditor();
-            OnPropertyChanged(nameof(Title));
-            OnPropertyChanged(nameof(ShowFile));
-            return Task.CompletedTask;
-        }
-        Lighting.Reload();
-        Playback.Reset();    // the old show's timelines stop at once
-        Timeline.Reload();   // focuses the new show's first timeline
-        Buttons.Reload();
-        Inputs.Reload();
         Guide.Reset();
         ShowEditor();   // (closing the show goes back to Home after this)
         OnPropertyChanged(nameof(Title));
@@ -513,8 +486,6 @@ public sealed partial class MainViewModel : ShellViewModel
         if (count % (ServerTick.PerSecond / 2) == 0) Performance.Show(_load.Reading);   // twice a second, just measured
         if (count % ServerTick.PerSecond != 0) return;
         Inputs.Tick();
-        if (_window is null && CurrentPage == Page.Diagnostics && !_diagnostics.IsWatched) _diagnostics.Refresh();   // a device's keeps it up to date otherwise
-        if (_window is null && CurrentPage == Page.Audio && !_audioSetup.IsWatched) _audioSetup.Refresh();
         ShowWarnings(_serverTick.Warnings);
         Guide.Refresh();
     }

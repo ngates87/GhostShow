@@ -29,8 +29,8 @@ public sealed record AudioOutputChoice(string Label, Guid? Output)
 
 /// <summary>
 /// The show computer's sound cards, for the Audio screen's patch, and test tones on the show's outputs (the Audio screen
-/// and audio tracks). On the show computer they're its own (<see cref="LocalAudioDevices"/>), refreshed when the screen
-/// opens (so a USB interface plugged in since shows up); over the connection the show computer sends them when they change.
+/// and audio tracks). Every screen, the show computer's window included, has them over its connection: the show
+/// computer sends them when they change.
 /// </summary>
 /// <param name="testSound">Plays a short tone on one of the show's outputs (null: Main); false if its device isn't open.</param>
 /// <param name="refresh">Looks again for devices; null where the show computer says when they change.</param>

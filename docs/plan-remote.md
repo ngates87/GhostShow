@@ -389,7 +389,7 @@ Small steps; each one leaves the app working.
            `rig.RoundTrip()` waits for it with the new `ping` command, answered after everything sent before it;
            clicks, drags and keys wait for it themselves.
       6. **The switch flipped (2026-12-13):** the window works the show over its connection by default (the app and
-         the UI tests); `GHOSTSHOW_WINDOW=direct` brings back the direct path until step 7 deletes it. All 306 UI
+         the UI tests); `GHOSTSHOW_WINDOW=direct` brought back the direct path until step 7 deleted it. All 306 UI
          tests pass both ways. The UI load test before and after, on the real window (2026-12-15, on an empty
          settings folder so no real adapter was used): steady p95 0.2 ms both ways, and the longest wait once started
          was shorter over the connection (5 ms against 90 ms). See
@@ -404,8 +404,8 @@ Small steps; each one leaves the app working.
    from the desktop app). One place in the server builds it (`ShowServer`, step 5 part 4.1), and it runs on its own
    show thread (`DedicatedShowThread`). Then delete the old direct path and what's left of `ShellView.cs`.
    Planned 2026-12-15 as parts, each committed alone with every UI test passing:
-   1. **The direct path deleted.** The window always works the show over its connection; `GHOSTSHOW_WINDOW` and the
-      UI tests' direct mode go.
+   1. **The direct path deleted (done 2026-12-15).** The window always works the show over its connection;
+      `GHOSTSHOW_WINDOW` and the UI tests' direct mode are gone, and so is `LocalAudioDevices`.
    2. **One main view model for every device.** What the browser's page and the window both do with the connection
       (the show arriving with the open tabs kept, the status's warnings, saved state and load, who it's paired as,
       notices) is one shared `ConnectedShellViewModel`. The browser keeps only what a page does: its title, `?open=`,

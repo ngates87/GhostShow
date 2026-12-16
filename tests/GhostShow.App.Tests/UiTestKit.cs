@@ -64,10 +64,8 @@ sealed class WindowRig : IDisposable
                                        new PlaybackLoop(Manager, NullLogger.Instance), Audio, settings ?? new MachineSettings(),
                                        new AppPaths(_config), new RecentEventsLog(), _probe, UiShowThread.Instance, new NoAdapters(), serialInputs);
         Window = new MainWindow { Width = 1400, Height = 820 };
-        // The window works the show over its connection, as the app's does; GHOSTSHOW_WINDOW=direct runs every UI test
-        // on the old direct path (docs/plan-remote.md, step 5).
-        ViewModel = new MainViewModel(services, Window.StorageProvider, new Dialogs.SaveChangesDialogPrompt(Window), NullLogger<MainViewModel>.Instance,
-                                      MainViewModel.OverTheConnection);
+        // The window works the show over its connection, as the app's does (docs/plan-remote.md, step 5).
+        ViewModel = new MainViewModel(services, Window.StorageProvider, new Dialogs.SaveChangesDialogPrompt(Window), NullLogger<MainViewModel>.Instance);
         Window.DataContext = ViewModel;
         Window.Show();
         var start = ViewModel.StartAsync(null);
@@ -91,7 +89,7 @@ sealed class WindowRig : IDisposable
 
     /// <summary>
     /// The show the screens work on: the window's copy of the server's (<see cref="Session"/>), kept in step over its
-    /// connection; or with GHOSTSHOW_WINDOW=direct, the server's itself.
+    /// connection.
     /// </summary>
     public ShowSession Shown => ViewModel.ScreenSession;
 
@@ -112,8 +110,7 @@ sealed class WindowRig : IDisposable
     /// </summary>
     public void RoundTrip()
     {
-        if (ViewModel.Connection is not { } connection) return;
-        var answered = connection.CatchUpAsync();
+        var answered = ViewModel.Connection.CatchUpAsync();
         var until = DateTime.UtcNow.AddSeconds(5);
         while (!answered.IsCompleted && DateTime.UtcNow < until)
         {
